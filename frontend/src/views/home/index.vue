@@ -134,13 +134,18 @@
                         <animated-number
                             v-if="metrics.dailyPromptTokens != null && metrics.dailyCompletionTokens != null"
                             :value="metrics.dailyPromptTokens + metrics.dailyCompletionTokens"
-                            :formatter="formatTokens" /><span v-else>—</span>
+                            :formatter="formatDashboardTokens" /><span v-else>—</span>
                         <span class="telemetry-unit">{{ $t('pages.dashboard.units.tokens') }}</span>
                     </div>
                     <div class="telemetry-footer">
-                        Input: {{ metrics.dailyPromptTokens == null ? '—' : formatTokens(metrics.dailyPromptTokens) }} |
-                        Output:
-                        {{ metrics.dailyCompletionTokens == null ? '—' : formatTokens(metrics.dailyCompletionTokens) }}
+                        Input:
+                        {{ metrics.dailyPromptTokens == null ? '—' : formatDashboardTokens(metrics.dailyPromptTokens) }}
+                        | Output:
+                        {{
+                            metrics.dailyCompletionTokens == null
+                                ? '—'
+                                : formatDashboardTokens(metrics.dailyCompletionTokens)
+                        }}
                     </div>
                 </a-card>
             </a-col>
@@ -925,7 +930,6 @@ import {
     AlertOutlined,
 } from '@ant-design/icons-vue'
 import apis from '@/apis'
-import { formatTokens } from '@/utils/util'
 import AnimatedNumber from '@/components/AnimatedNumber/AnimatedNumber.vue'
 import APIKeyUsageRanking from './components/APIKeyUsageRanking.vue'
 import UsageTrends from './components/UsageTrends.vue'
@@ -941,6 +945,13 @@ defineOptions({
 const router = useRouter()
 const { t } = useI18n()
 const appStore = useAppStore()
+
+const formatDashboardTokens = (value) => {
+    if (value === null || value === undefined || value === '') return '-'
+    const number = Number(value)
+    if (!Number.isFinite(number)) return '-'
+    return number.toLocaleString('en-US', { maximumFractionDigits: 0 })
+}
 
 const userStore = useUserStore()
 const canViewAPIKeyUsage = computed(
@@ -1346,8 +1357,8 @@ const tokenChartOptions = computed(() => {
 
     return {
         title: {
-            text: formatTokens(total),
-            subtext: `${t('pages.dashboard.metrics.tokens')} (k)`,
+            text: formatDashboardTokens(total),
+            subtext: t('pages.dashboard.metrics.tokens'),
             left: 'center',
             top: '38%',
             textStyle: {
@@ -1365,9 +1376,9 @@ const tokenChartOptions = computed(() => {
             trigger: 'item',
             formatter: (params) => {
                 const marker = params.marker || ''
-                const val = formatTokens(params.value)
+                const val = formatDashboardTokens(params.value)
                 const percent = params.percent !== undefined ? params.percent : 0
-                return `${marker} ${params.name}: <b>${val} k</b> (${percent}%)`
+                return `${marker} ${params.name}: <b>${val}</b> (${percent}%)`
             },
         },
         legend: {
@@ -1427,7 +1438,7 @@ const tokenChartOptions = computed(() => {
                 label: {
                     show: true,
                     formatter: (params) => {
-                        return `${params.name}: ${formatTokens(params.value)} k (${params.percent}%)`
+                        return `${params.name}: ${formatDashboardTokens(params.value)} (${params.percent}%)`
                     },
                     fontSize: 11,
                     color: chartTextColor,
@@ -1501,7 +1512,7 @@ const pieChartOptions = computed(() => {
     }
 })
 
-const rankingMetric = (row, key) => modelMetricDisplay(row, key, t, formatTokens)
+const rankingMetric = (row, key) => modelMetricDisplay(row, key, t, formatDashboardTokens)
 
 // 模型性能排行榜表格列配置
 const columns = computed(() => [
