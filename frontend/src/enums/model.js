@@ -1,3 +1,20 @@
+export const MODEL_ABILITY_OPTIONS = [
+    { value: 'stream', labelKey: 'pages.model.ability.stream' },
+    { value: 'tool_call', labelKey: 'pages.model.ability.tool_call' },
+    { value: 'reasoning', labelKey: 'pages.model.ability.reasoning' },
+    { value: 'structured_output', labelKey: 'pages.model.ability.structured_output' },
+    { value: 'vision', labelKey: 'pages.model.ability.vision' },
+    { value: 'prompt_caching', labelKey: 'pages.model.ability.prompt_caching' },
+    { value: 'web_search', labelKey: 'pages.model.ability.web_search' },
+    { value: 'file_input', labelKey: 'pages.model.ability.file_input' },
+    { value: 'audio_input', labelKey: 'pages.model.ability.audio_input' },
+    { value: 'audio_output', labelKey: 'pages.model.ability.audio_output' },
+    { value: 'video_input', labelKey: 'pages.model.ability.video_input' },
+    { value: 'image_output', labelKey: 'pages.model.ability.image_output' },
+    { value: 'code_execution', labelKey: 'pages.model.ability.code_execution' },
+    { value: 'computer_use', labelKey: 'pages.model.ability.computer_use' },
+]
+
 export const CONTEXT_LENGTH_OPTIONS = [
     { value: '4096', label: '4K (4,096)' },
     { value: '8192', label: '8K (8,192)' },

@@ -99,11 +99,15 @@
                 <a-select
                     v-model:value="formData.abilities"
                     mode="multiple"
+                    option-filter-prop="label"
                     :placeholder="$t('pages.model.form.abilities.placeholder')">
-                    <a-select-option value="stream">流式输出 (Stream)</a-select-option>
-                    <a-select-option value="tool_call">工具调用 (Tool Call)</a-select-option>
-                    <a-select-option value="reasoning">思维链 (Reasoning)</a-select-option>
-                    <a-select-option value="structured_output">结构化输出 (Structured Output)</a-select-option>
+                    <a-select-option
+                        v-for="item in MODEL_ABILITY_OPTIONS"
+                        :key="item.value"
+                        :value="item.value"
+                        :label="$t(item.labelKey)">
+                        {{ $t(item.labelKey) }}
+                    </a-select-option>
                 </a-select>
             </a-form-item>
 
@@ -229,7 +233,7 @@ import { useI18n } from 'vue-i18n'
 import { initSpaceCode, setCurrentSpaceCode } from '@/utils/spaceStorage'
 import { buildModelRoutingFields, isModelEnableBlocked, getModelSaveFeedback } from '@/utils/smart-model'
 import ContextLengthInput from '@/components/ContextLengthInput.vue'
-import { parseContextLength, toContextLengthSelectValue } from '@/enums/model'
+import { MODEL_ABILITY_OPTIONS, parseContextLength, toContextLengthSelectValue } from '@/enums/model'
 
 const props = defineProps({
     spaceOptions: {
