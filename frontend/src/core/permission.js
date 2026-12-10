@@ -2,6 +2,7 @@ import { createProgress } from '@/plugins/progress'
 import router from '@/router'
 import { whiteList } from '@/router/config'
 import { useAppStore, useRouterStore, useUserStore } from '@/store'
+import { getScreenLandingRoute, hasScreenMenu } from '@/utils/screen-config'
 import { getStartupAction } from '@/utils/session'
 
 const progress = createProgress()
@@ -71,6 +72,13 @@ router.beforeEach(async (to, from, next) => {
         if (!restored) {
             next(loginRoute())
             return
+        }
+        if (to.name === 'screen') {
+            const { menuList } = useRouterStore()
+            if (!hasScreenMenu(menuList, 'home')) {
+                next({ ...getScreenLandingRoute(menuList), replace: true })
+                return
+            }
         }
         next(initialized ? { ...to, replace: true } : undefined)
     } catch (error) {

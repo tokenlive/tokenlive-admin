@@ -4,7 +4,8 @@ import request from '@/utils/request'
 export const getEvents = (params, options) => request.basic.get('/api/v1/ops/events', params, options)
 
 // 获取事件统计数据（计数 + 趋势 + 排行）
-export const getEventStatistics = (params) => request.basic.get('/api/v1/ops/events/statistics', params)
+export const getEventStatistics = (params, options) =>
+    request.basic.get('/api/v1/ops/events/statistics', params, options)
 
 // 获取 Portal 工作空间 API Key 安全元数据
 export const getPortalWorkspaceAPIKeys = (workspaceId) =>

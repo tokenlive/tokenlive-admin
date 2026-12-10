@@ -41,13 +41,22 @@
                             </a-tooltip>
                         </span>
                     </span>
-                    <a-button
-                        type="primary"
-                        danger
-                        size="small"
-                        @click="goTo('/space/model')">
-                        {{ $t('pages.dashboard.alert.action') }}
-                    </a-button>
+                    <a-space :size="8">
+                        <a-button
+                            v-if="canOpenScreen"
+                            size="small"
+                            @click="openMonitorScreen">
+                            <template #icon><fund-projection-screen-outlined /></template>
+                            {{ $t('pages.screen.enter') }}
+                        </a-button>
+                        <a-button
+                            type="primary"
+                            danger
+                            size="small"
+                            @click="goTo('/space/model')">
+                            {{ $t('pages.dashboard.alert.action') }}
+                        </a-button>
+                    </a-space>
                 </div>
             </template>
         </a-alert>
@@ -63,9 +72,20 @@
                 box-shadow: 0 2px 12px var(--color-success-bg);
             ">
             <template #message>
-                <span style="color: var(--color-success); font-weight: 500">
-                    {{ $t('pages.dashboard.alert.healthy') }}
-                </span>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
+                    <span style="color: var(--color-success); font-weight: 500">
+                        {{ $t('pages.dashboard.alert.healthy') }}
+                    </span>
+                    <a-button
+                        v-if="canOpenScreen"
+                        type="primary"
+                        ghost
+                        size="small"
+                        @click="openMonitorScreen">
+                        <template #icon><fund-projection-screen-outlined /></template>
+                        {{ $t('pages.screen.enter') }}
+                    </a-button>
+                </div>
             </template>
         </a-alert>
 
@@ -912,7 +932,8 @@ import { compareMetric, metricValue } from '@/utils/metric-observation'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { useAppStore } from '@/store'
+import { useAppStore, useRouterStore } from '@/store'
+import { hasScreenMenu } from '@/utils/screen-config'
 import useUserStore from '@/store/modules/user'
 import { config } from '@/config'
 
@@ -928,6 +949,7 @@ import {
     SlidersOutlined,
     ThunderboltOutlined,
     AlertOutlined,
+    FundProjectionScreenOutlined,
 } from '@ant-design/icons-vue'
 import apis from '@/apis'
 import AnimatedNumber from '@/components/AnimatedNumber/AnimatedNumber.vue'
@@ -954,6 +976,8 @@ const formatDashboardTokens = (value) => {
 }
 
 const userStore = useUserStore()
+const routerStore = useRouterStore()
+const canOpenScreen = computed(() => userStore.isLogin && hasScreenMenu(routerStore.menuList, 'home'))
 const canViewAPIKeyUsage = computed(
     () => userStore.isLogin && userStore.userInfoVerified && userStore.userInfo?.is_root === true
 )
@@ -1569,6 +1593,12 @@ const columns = computed(() => [
 
 function goTo(path) {
     router.push(path)
+}
+
+function openMonitorScreen() {
+    if (!canOpenScreen.value) return
+    document.documentElement.requestFullscreen?.().catch(() => {})
+    router.push({ name: 'screen' })
 }
 
 function goToModel(modelId) {

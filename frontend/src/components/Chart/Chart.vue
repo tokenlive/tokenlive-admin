@@ -6,7 +6,7 @@
 
 <script setup>
 import * as echarts from 'echarts'
-import { markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, markRaw, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from '@/store'
 import { storeToRefs } from 'pinia'
 
@@ -38,6 +38,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    theme: {
+        type: String,
+        default: '',
+    },
 })
 
 const emit = defineEmits(['init'])
@@ -46,12 +50,13 @@ const chart = ref(null)
 const chartRef = ref()
 const appStore = useAppStore()
 const { config } = storeToRefs(appStore)
+const effectiveTheme = computed(() => props.theme || config.value.theme)
 
 let resizeObserver = null
 
 // 监听主题变化，重建图表实例以适用新主题的视觉配色
 watch(
-    () => config.value.theme,
+    () => effectiveTheme.value,
     () => {
         if (chart.value) {
             chart.value.dispose()
@@ -100,7 +105,7 @@ onMounted(() => {
     // 启用 ResizeObserver 精准监听容器缩放
     if (window.ResizeObserver && chartRef.value) {
         resizeObserver = new ResizeObserver(() => {
-            if (chart.value) {
+            if (chart.value && chartRef.value && chartRef.value.clientWidth > 0 && chartRef.value.clientHeight > 0) {
                 chart.value.resize()
             }
         })
@@ -133,7 +138,7 @@ onBeforeUnmount(() => {
 // 显示 ECharts 加载动效
 function showChartLoading() {
     if (!chart.value) return
-    const isDark = config.value.theme === 'dark'
+    const isDark = effectiveTheme.value === 'dark'
     chart.value.showLoading({
         text: '',
         color: 'var(--color-primary, #7c5cfc)',
@@ -164,7 +169,7 @@ function init() {
         },
     })
 
-    const instance = echarts.init(chartRef.value, config.value.theme === 'dark' ? 'dark' : 'chart', {
+    const instance = echarts.init(chartRef.value, effectiveTheme.value === 'dark' ? 'dark' : 'chart', {
         width: props.width,
         height: props.height,
     })

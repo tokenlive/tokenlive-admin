@@ -48,6 +48,16 @@ export const constantRoutes = [
         component: () => import('@/views/exception/404.vue'),
     },
     {
+        path: '/screen',
+        name: 'screen',
+        component: () => import('@/views/screen/index.vue'),
+        meta: {
+            title: '监控大屏',
+            isMenu: false,
+            keepAlive: false,
+        },
+    },
+    {
         path: '/setting',
         component: layouts.BasicLayout,
         meta: {

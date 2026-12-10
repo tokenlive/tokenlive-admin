@@ -18,6 +18,13 @@
         <!-- 右侧 -->
         <div class="basic-header__right">
             <a-space :size="16">
+                <a-tooltip
+                    v-if="canOpenScreen"
+                    :title="$t('pages.screen.enter')">
+                    <action-button @click="handleOpenScreen">
+                        <fund-projection-screen-outlined />
+                    </action-button>
+                </a-tooltip>
                 <a-tooltip :title="themeToggleTitle">
                     <action-button @click="handleThemeToggle">
                         <template v-if="config.theme === 'dark'">
@@ -171,8 +178,10 @@ import {
     EditOutlined,
     TranslationOutlined,
     GithubOutlined,
+    FundProjectionScreenOutlined,
 } from '@ant-design/icons-vue'
-import { useAppStore, useUserStore } from '@/store'
+import { useAppStore, useRouterStore, useUserStore } from '@/store'
+import { hasScreenMenu } from '@/utils/screen-config'
 import ActionButton from './ActionButton.vue'
 import { theme as antTheme } from 'ant-design-vue'
 import { config as conf } from '@/config'
@@ -199,6 +208,8 @@ const slots = useSlots(['default', 'left', 'right'])
 
 const userStore = useUserStore()
 const appStore = useAppStore()
+const routerStore = useRouterStore()
+const canOpenScreen = computed(() => userStore.isLogin && hasScreenMenu(routerStore.menuList, 'home'))
 
 const router = useRouter()
 const { config } = storeToRefs(appStore)
@@ -306,6 +317,15 @@ function handleLang(lang) {
  */
 function handleThemeToggle() {
     appStore.toggleTheme()
+}
+
+/**
+ * 打开监控大屏（尝试同步进入全屏）
+ */
+function handleOpenScreen() {
+    if (!canOpenScreen.value) return
+    document.documentElement.requestFullscreen?.().catch(() => {})
+    router.push({ name: 'screen' })
 }
 
 /**

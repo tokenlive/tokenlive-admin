@@ -28,7 +28,7 @@ const useRouterStore = defineStore('router', {
                             throw new Error()
                         })
                         if (config('http.code.success') === success) {
-                            const list = formatApiData(data)
+                            const list = formatApiData(data ?? [])
 
                             list.push(...addWebPage())
 

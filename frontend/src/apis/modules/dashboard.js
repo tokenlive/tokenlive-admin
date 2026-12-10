@@ -4,8 +4,8 @@ import { monitoringQuery, monitoringResponse } from '@/utils/monitoring-snapshot
 export { getAPIKeyRanking } from './api-key-usage'
 
 // 按需读取统一监控快照
-export const getSnapshot = (query) =>
-    request.basic.post('/api/v1/dashboard/snapshot', query, { enableAbortController: false })
+export const getSnapshot = (query, { timeout, signal } = {}) =>
+    request.basic.post('/api/v1/dashboard/snapshot', query, { enableAbortController: false, timeout, signal })
 
 // 获取当前熔断隔离的端点节点（保留用于独立查询）
 export const getCircuitBreakers = (params) =>
