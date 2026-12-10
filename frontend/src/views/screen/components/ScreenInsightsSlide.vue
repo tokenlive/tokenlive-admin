@@ -750,8 +750,8 @@ const policyChartOptions = computed(() => {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: clamp(4px, 0.35vw, 6px);
     overflow: hidden;
 }
 
@@ -765,6 +765,7 @@ const policyChartOptions = computed(() => {
     background: rgba(30, 41, 59, 0.42);
     font-size: clamp(11px, 0.7vw, 14px);
     color: #e2e8f0;
+    flex-shrink: 0;
 
     &--provider {
         grid-template-columns: 24px minmax(100px, 1.3fr) 0.75fr 0.72fr 0.75fr 0.75fr 0.8fr;

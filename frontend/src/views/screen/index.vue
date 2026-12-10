@@ -17,165 +17,176 @@
             class="screen-shell"
             :style="{ transform: `translate3d(${burnInOffset.x}px, ${burnInOffset.y}px, 0)` }">
             <!-- 1. 常驻指挥顶栏 -->
-            <header class="screen-topbar">
-                <div class="topbar-left">
-                    <img
-                        class="topbar-logo"
-                        alt="TokenLive"
-                        :src="conf('app.logo')" />
-                    <div class="topbar-brand">
-                        <div class="topbar-title-row">
-                            <h1 class="topbar-title">{{ t('pages.screen.title') }}</h1>
-                            <span
-                                v-if="gatewayBadge"
-                                class="gateway-badge">
-                                {{ gatewayBadge }}
-                            </span>
+            <div class="screen-header-stack">
+                <header class="screen-topbar">
+                    <div class="topbar-left">
+                        <img
+                            class="topbar-logo"
+                            alt="TokenLive"
+                            :src="conf('app.logo')" />
+                        <div class="topbar-brand">
+                            <div class="topbar-title-row">
+                                <h1 class="topbar-title">{{ t('pages.screen.title') }}</h1>
+                                <span
+                                    v-if="gatewayBadge"
+                                    class="gateway-badge">
+                                    {{ gatewayBadge }}
+                                </span>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <div class="topbar-center">
+                    <div class="topbar-center">
+                        <div class="clock-block tabular-nums">
+                            <div class="clock-time">{{ clockTime }}</div>
+                            <div class="clock-date">{{ clockDate }}</div>
+                        </div>
+                    </div>
+
+                    <div
+                        class="topbar-right"
+                        :class="{ 'is-controls-visible': controlsVisible || controlsPinned }">
+                        <div class="conn-group">
+                            <span
+                                class="conn-pill"
+                                :class="`conn-pill--${wsStatus}`">
+                                <span class="conn-dot"></span>
+                                <span>
+                                    {{ t('pages.screen.conn.telemetry') }}
+                                    ·
+                                    {{
+                                        wsStatus === 'live'
+                                            ? t('pages.screen.conn.live')
+                                            : wsStatus === 'fallback'
+                                              ? t('pages.screen.conn.fallback')
+                                              : t('pages.screen.conn.reconnecting')
+                                    }}
+                                </span>
+                            </span>
+                            <span
+                                v-if="canViewOps"
+                                class="conn-pill"
+                                :class="`conn-pill--${opsWsStatus}`">
+                                <span class="conn-dot"></span>
+                                <span>
+                                    {{ t('pages.screen.conn.ops') }}
+                                    ·
+                                    {{ t(opsStale ? 'pages.screen.data.stale' : `pages.screen.conn.${opsWsStatus}`) }}
+                                </span>
+                            </span>
+                            <span
+                                v-if="circuitBreakers.length === 0 && breakerStatus === 'stale'"
+                                class="conn-pill conn-pill--warn">
+                                <span class="conn-dot"></span>
+                                <span>{{ t('pages.screen.health.stale') }}</span>
+                            </span>
+                            <span
+                                v-if="stale && lastUpdatedLabel"
+                                class="stale-time tabular-nums">
+                                {{ t('pages.screen.conn.lastUpdated', { time: lastUpdatedLabel }) }}
+                            </span>
+                        </div>
+
+                        <div
+                            class="floating-controls"
+                            :class="{ 'is-visible': controlsVisible || controlsPinned }"
+                            @mouseenter="revealControls">
+                            <a-select
+                                v-model:value="trendsRange"
+                                size="small"
+                                class="screen-select"
+                                popup-class-name="screen-dark-dropdown"
+                                :get-popup-container="(trigger) => trigger.parentElement"
+                                @dropdownVisibleChange="(open) => (controlsPinned = open)"
+                                @change="syncUrlConfig">
+                                <a-select-option value="1h">{{ t('pages.dashboard.trends.range.1h') }}</a-select-option>
+                                <a-select-option value="6h">{{ t('pages.dashboard.trends.range.6h') }}</a-select-option>
+                                <a-select-option value="24h">{{
+                                    t('pages.dashboard.trends.range.24h')
+                                }}</a-select-option>
+                                <a-select-option value="today">{{
+                                    t('pages.dashboard.trends.range.today')
+                                }}</a-select-option>
+                                <a-select-option value="7d">{{ t('pages.dashboard.trends.range.7d') }}</a-select-option>
+                            </a-select>
+
+                            <a-select
+                                :value="slideState.intervalSeconds"
+                                size="small"
+                                class="screen-select screen-select--narrow"
+                                popup-class-name="screen-dark-dropdown"
+                                :get-popup-container="(trigger) => trigger.parentElement"
+                                @dropdownVisibleChange="(open) => (controlsPinned = open)"
+                                @change="handleIntervalChange">
+                                <a-select-option :value="15">15s</a-select-option>
+                                <a-select-option :value="30">30s</a-select-option>
+                                <a-select-option :value="60">60s</a-select-option>
+                            </a-select>
+
+                            <button
+                                type="button"
+                                class="ctrl-btn"
+                                :title="
+                                    slideState.paused ? t('pages.screen.ctrl.resume') : t('pages.screen.ctrl.pause')
+                                "
+                                @click="handleTogglePause">
+                                <play-circle-outlined v-if="slideState.paused" />
+                                <pause-circle-outlined v-else />
+                            </button>
+
+                            <button
+                                type="button"
+                                class="ctrl-btn"
+                                :title="
+                                    isFullscreen
+                                        ? t('pages.screen.ctrl.exitFullscreen')
+                                        : t('pages.screen.ctrl.fullscreen')
+                                "
+                                @click="toggleFullscreen">
+                                <fullscreen-exit-outlined v-if="isFullscreen" />
+                                <fullscreen-outlined v-else />
+                            </button>
+
+                            <button
+                                type="button"
+                                class="ctrl-btn ctrl-btn--exit"
+                                :title="t('pages.screen.ctrl.exitScreen')"
+                                @click="handleExitScreen">
+                                <close-outlined />
+                            </button>
+                        </div>
+                    </div>
+                </header>
+
+                <div
+                    v-if="circuitBreakers.length > 0 || preemptNotice"
+                    class="screen-alert-bar"
+                    role="alert">
                     <div
                         v-if="circuitBreakers.length > 0"
-                        class="health-capsule health-capsule--error">
+                        class="alert-bar-main">
                         <alert-outlined class="health-icon" />
-                        <span>
+                        <span class="alert-bar-title">
                             {{
                                 t('pages.screen.health.circuitBreakers', {
                                     count: circuitBreakers.length,
                                 })
                             }}
                         </span>
-                        <span class="breaker-names">
-                            {{ breakerNamesSummary }}
+                        <span class="breaker-names">{{ breakerNamesSummary }}</span>
+                        <span
+                            v-if="breakerStatus === 'stale'"
+                            class="alert-bar-stale">
+                            {{ t('pages.screen.data.stale') }}
                         </span>
-                        <span v-if="breakerStatus === 'stale'">{{ t('pages.screen.data.stale') }}</span>
                     </div>
-                    <div
-                        v-else-if="breakerStatus === 'confirmed'"
-                        class="health-capsule health-capsule--ok">
-                        <span class="health-dot"></span>
-                        <span>{{ t('pages.screen.health.ok') }}</span>
-                    </div>
-                    <div
-                        v-else
-                        class="health-capsule health-capsule--unknown">
-                        {{ t(breakerStatus === 'stale' ? 'pages.screen.health.stale' : 'pages.screen.health.unknown') }}
-                    </div>
-
                     <div
                         v-if="preemptNotice"
                         class="preempt-banner">
                         {{ preemptNotice }}
                     </div>
                 </div>
-
-                <div class="topbar-right">
-                    <div class="conn-group">
-                        <span
-                            class="conn-pill"
-                            :class="`conn-pill--${wsStatus}`">
-                            <span class="conn-dot"></span>
-                            <span>
-                                {{ t('pages.screen.conn.telemetry') }}
-                                ·
-                                {{
-                                    wsStatus === 'live'
-                                        ? t('pages.screen.conn.live')
-                                        : wsStatus === 'fallback'
-                                          ? t('pages.screen.conn.fallback')
-                                          : t('pages.screen.conn.reconnecting')
-                                }}
-                            </span>
-                        </span>
-                        <span
-                            v-if="canViewOps"
-                            class="conn-pill"
-                            :class="`conn-pill--${opsWsStatus}`">
-                            <span class="conn-dot"></span>
-                            <span>
-                                {{ t('pages.screen.conn.ops') }}
-                                ·
-                                {{ t(opsStale ? 'pages.screen.data.stale' : `pages.screen.conn.${opsWsStatus}`) }}
-                            </span>
-                        </span>
-                        <span
-                            v-if="stale && lastUpdatedLabel"
-                            class="stale-time tabular-nums">
-                            {{ t('pages.screen.conn.lastUpdated', { time: lastUpdatedLabel }) }}
-                        </span>
-                    </div>
-
-                    <div class="clock-block tabular-nums">
-                        <div class="clock-time">{{ clockTime }}</div>
-                        <div class="clock-date">{{ clockDate }}</div>
-                    </div>
-
-                    <div
-                        class="floating-controls"
-                        :class="{ 'is-visible': controlsVisible || controlsPinned }"
-                        @mouseenter="revealControls">
-                        <a-select
-                            v-model:value="trendsRange"
-                            size="small"
-                            class="screen-select"
-                            popup-class-name="screen-dark-dropdown"
-                            :get-popup-container="(trigger) => trigger.parentElement"
-                            @dropdownVisibleChange="(open) => (controlsPinned = open)"
-                            @change="syncUrlConfig">
-                            <a-select-option value="1h">{{ t('pages.dashboard.trends.range.1h') }}</a-select-option>
-                            <a-select-option value="6h">{{ t('pages.dashboard.trends.range.6h') }}</a-select-option>
-                            <a-select-option value="24h">{{ t('pages.dashboard.trends.range.24h') }}</a-select-option>
-                            <a-select-option value="today">{{
-                                t('pages.dashboard.trends.range.today')
-                            }}</a-select-option>
-                            <a-select-option value="7d">{{ t('pages.dashboard.trends.range.7d') }}</a-select-option>
-                        </a-select>
-
-                        <a-select
-                            :value="slideState.intervalSeconds"
-                            size="small"
-                            class="screen-select screen-select--narrow"
-                            popup-class-name="screen-dark-dropdown"
-                            :get-popup-container="(trigger) => trigger.parentElement"
-                            @dropdownVisibleChange="(open) => (controlsPinned = open)"
-                            @change="handleIntervalChange">
-                            <a-select-option :value="15">15s</a-select-option>
-                            <a-select-option :value="30">30s</a-select-option>
-                            <a-select-option :value="60">60s</a-select-option>
-                        </a-select>
-
-                        <button
-                            type="button"
-                            class="ctrl-btn"
-                            :title="slideState.paused ? t('pages.screen.ctrl.resume') : t('pages.screen.ctrl.pause')"
-                            @click="handleTogglePause">
-                            <play-circle-outlined v-if="slideState.paused" />
-                            <pause-circle-outlined v-else />
-                        </button>
-
-                        <button
-                            type="button"
-                            class="ctrl-btn"
-                            :title="
-                                isFullscreen ? t('pages.screen.ctrl.exitFullscreen') : t('pages.screen.ctrl.fullscreen')
-                            "
-                            @click="toggleFullscreen">
-                            <fullscreen-exit-outlined v-if="isFullscreen" />
-                            <fullscreen-outlined v-else />
-                        </button>
-
-                        <button
-                            type="button"
-                            class="ctrl-btn ctrl-btn--exit"
-                            :title="t('pages.screen.ctrl.exitScreen')"
-                            @click="handleExitScreen">
-                            <close-outlined />
-                        </button>
-                    </div>
-                </div>
-            </header>
+            </div>
 
             <!-- 2. 常驻 8 指标脉搏带 -->
             <section
@@ -911,10 +922,17 @@ onUnmounted(() => {
 }
 
 /* 1. Topbar */
-.screen-topbar {
+.screen-header-stack {
     display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 0.55vw, 10px);
+    min-width: 0;
+}
+
+.screen-topbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
     padding: clamp(6px, 0.5vw, 10px) clamp(10px, 0.9vw, 18px);
     background: rgba(15, 23, 42, 0.82);
@@ -924,6 +942,7 @@ onUnmounted(() => {
 }
 
 .topbar-left {
+    justify-self: start;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -962,80 +981,59 @@ onUnmounted(() => {
 }
 
 .topbar-center {
+    justify-self: center;
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: center;
     min-width: 0;
 }
 
-.health-capsule {
+.clock-block {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: clamp(4px, 0.38vw, 7px) clamp(10px, 0.85vw, 16px);
-    border-radius: 999px;
-    font-size: clamp(11px, 0.75vw, 16px);
-    font-weight: 600;
+    text-align: center;
+    gap: 2px;
+    line-height: 1.1;
+}
+
+.clock-time {
+    font-size: clamp(18px, 1.3vw, 28px);
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    color: #f8fafc;
     white-space: nowrap;
-    max-width: 38vw;
-    overflow: hidden;
-    text-overflow: ellipsis;
-
-    &--ok {
-        color: #34d399;
-        background: rgba(16, 185, 129, 0.12);
-        border: 1px solid rgba(52, 211, 153, 0.28);
-    }
-
-    &--unknown {
-        color: #fcd34d;
-        background: rgba(245, 158, 11, 0.12);
-        border: 1px solid rgba(245, 158, 11, 0.3);
-    }
-
-    &--error {
-        color: #fda4af;
-        background: rgba(244, 63, 94, 0.18);
-        border: 1px solid rgba(244, 63, 94, 0.45);
-    }
 }
 
-.health-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
-}
-
-.breaker-names {
+.clock-date {
+    font-size: clamp(10px, 0.68vw, 14px);
     font-weight: 500;
-    color: #fecdd3;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.preempt-banner {
-    font-size: clamp(11px, 0.7vw, 14px);
-    padding: 3px 10px;
-    border-radius: 6px;
-    color: #fef08a;
-    background: rgba(245, 158, 11, 0.2);
-    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: rgba(203, 213, 225, 0.82);
     white-space: nowrap;
 }
 
 .topbar-right {
+    justify-self: end;
+    position: relative;
     display: flex;
     align-items: center;
-    gap: clamp(10px, 0.9vw, 18px);
-    flex-shrink: 0;
+    justify-content: flex-end;
+    min-height: 30px;
+    min-width: 0;
+    max-width: 100%;
+
+    &.is-controls-visible .conn-group {
+        opacity: 0;
+        pointer-events: none;
+    }
 }
 
 .conn-group {
     display: flex;
     align-items: center;
     gap: 6px;
+    transition: opacity 0.2s ease;
+    min-width: 0;
 }
 
 .conn-pill {
@@ -1048,13 +1046,19 @@ onUnmounted(() => {
     background: rgba(30, 41, 59, 0.78);
     border: 1px solid rgba(148, 163, 184, 0.18);
     color: #cbd5e1;
+    white-space: nowrap;
 
     &--live .conn-dot {
         background: #34d399;
         box-shadow: 0 0 6px rgba(52, 211, 153, 0.85);
     }
-    &--fallback .conn-dot {
+    &--fallback .conn-dot,
+    &--warn .conn-dot {
         background: #fbbf24;
+    }
+    &--warn {
+        color: #fde68a;
+        border-color: rgba(251, 191, 36, 0.35);
     }
     &--reconnecting .conn-dot {
         background: #f87171;
@@ -1070,28 +1074,23 @@ onUnmounted(() => {
 .stale-time {
     font-size: clamp(10px, 0.62vw, 12px);
     color: #fbbf24;
-}
-
-.clock-block {
-    text-align: right;
-    line-height: 1.15;
-}
-
-.clock-time {
-    font-size: clamp(16px, 1.15vw, 26px);
-    font-weight: 700;
-    color: #f8fafc;
-}
-
-.clock-date {
-    font-size: clamp(10px, 0.62vw, 12px);
-    color: rgba(148, 163, 184, 0.85);
+    white-space: nowrap;
 }
 
 .floating-controls {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
     display: flex;
     align-items: center;
     gap: 6px;
+    padding: 4px 6px;
+    border-radius: 9px;
+    background: rgba(15, 23, 42, 0.96);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    z-index: 10;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.25s ease;
@@ -1100,6 +1099,59 @@ onUnmounted(() => {
         opacity: 1;
         pointer-events: auto;
     }
+}
+
+.screen-alert-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: clamp(6px, 0.5vw, 10px) clamp(12px, 1vw, 18px);
+    border-radius: 10px;
+    background: linear-gradient(90deg, rgba(244, 63, 94, 0.2), rgba(15, 23, 42, 0.9));
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    color: #fda4af;
+    font-size: clamp(12px, 0.78vw, 16px);
+    min-width: 0;
+}
+
+.alert-bar-main {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.alert-bar-title {
+    font-weight: 700;
+    color: #fecdd3;
+    white-space: nowrap;
+}
+
+.breaker-names {
+    font-weight: 500;
+    color: #ffe4e6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.alert-bar-stale {
+    font-size: clamp(11px, 0.68vw, 13px);
+    color: #fde68a;
+    white-space: nowrap;
+}
+
+.preempt-banner {
+    font-size: clamp(11px, 0.7vw, 14px);
+    padding: 3px 10px;
+    border-radius: 6px;
+    color: #fef08a;
+    background: rgba(245, 158, 11, 0.2);
+    border: 1px solid rgba(251, 191, 36, 0.45);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .screen-select {

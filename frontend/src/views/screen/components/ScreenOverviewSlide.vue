@@ -768,8 +768,8 @@ const providerCards = computed(() => {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    gap: 4px;
+    justify-content: flex-start;
+    gap: clamp(4px, 0.35vw, 6px);
     overflow: hidden;
 }
 
@@ -784,6 +784,7 @@ const providerCards = computed(() => {
     font-size: clamp(11px, 0.72vw, 15px);
     color: #e2e8f0;
     min-width: 0;
+    flex-shrink: 0;
 
     &--head {
         background: rgba(30, 41, 59, 0.75);
