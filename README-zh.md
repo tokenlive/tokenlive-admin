@@ -16,7 +16,7 @@
 
 ## 项目介绍
 
-TokenLive Admin (TokenLive 控制台) 是 [TokenLive](https://github.com/tokenlive/tokenlive-gateway) 生态的运营与管理控制台。它负责管理模型供应商、模型、接入点、租户授权、API Key、RBAC、观测视图以及网关策略配置。实际请求执行由 TokenLive Gateway 负责；Admin 侧聚焦于配置、审计和同步网关运行所需的数据。
+TokenLive Admin (TokenLive 控制台) 是 [TokenLive](https://github.com/tokenlive/tokenlive-gateway) 生态的运营与管理控制台。它负责管理模型供应商、模型、接入点、租户授权、API Key、RBAC、观测视图、实时监控大屏以及网关策略配置。实际请求执行由 TokenLive Gateway 负责；Admin 侧聚焦于配置、审计和同步网关运行所需的数据。
 
 ### 在线体验
 
@@ -31,6 +31,12 @@ TokenLive Admin (TokenLive 控制台) 是 [TokenLive](https://github.com/tokenli
 ![模型详情截图](./docs/images/model.jpg)
 
 ![模型监控截图](./docs/images/model-monitor.jpg)
+
+![实时监控大屏 - 实时态势](./docs/images/screen-1.png)
+
+![实时监控大屏 - 运维事件](./docs/images/screen-2.png)
+
+![实时监控大屏 - 用量与资产](./docs/images/screen-3.png)
 
 ## 功能特性
 
@@ -49,6 +55,15 @@ TokenLive Admin (TokenLive 控制台) 是 [TokenLive](https://github.com/tokenli
 - **负载均衡** — 配置接入点负载均衡策略
 - **调用策略** — 配置 failfast/failover、重试规则与降级响应
 - **策略绑定** — 按租户、用户、模型和优先级绑定策略
+
+### 实时监控大屏
+
+面向 7×24 小时运维值守的全屏大屏看板模式：
+
+- **实时态势（Live Telemetry）** — 展示实时 QPS、今日请求数与成功率、Token 消耗与缓存命中率、今日成本、平均延迟与 TTFT、流量与成功率趋势、模型实时性能排行（延迟/P95、TTFT/P95、OTPS、Token 量）、实时运维事件流以及上游供应商健康矩阵
+- **运维事件（Ops Events）** — 聚合熔断、限流、调用失败、重试异常、容错切换等治理事件统计，提供事件趋势、类型分布及实时运维事件明细流，并支持熔断告警自动抢占切屏
+- **用量与资产（Usage & Assets）** — 展示模型 P50/P95 延迟与吞吐（OTPS）对比、供应商调用与成本排行、治理策略分布及平台资产规模（租户、供应商、模型、接入点）
+- **7×24 大屏保活与交互** — 支持多屏自动轮播与间隔配置、全屏模式与键盘快捷键（`Space` 暂停/恢复、`←/→` 切屏、`1–3` 直达、`F` 全屏、`Esc` 退出）、屏幕常亮（Wake Lock）、JWT 自动续期、防烧屏微移及断连自动降级轮询
 
 ### RBAC 与系统管理
 

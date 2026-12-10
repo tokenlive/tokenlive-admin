@@ -118,7 +118,7 @@ export default {
     'pages.dashboard.metrics.cost.footer': '自然日累计消费额度',
     'pages.dashboard.units.requests': '次',
     'pages.dashboard.units.cost': '元',
-    'pages.dashboard.units.tokens': 'Token',
+    'pages.dashboard.units.tokens': 'tok',
     'pages.dashboard.metrics.avg_latency': '平均响应延迟',
     'pages.dashboard.metrics.avg_latency.footer': '最近 5 分钟平均响应耗时',
     'pages.dashboard.metrics.avg_ttft': '平均首包延迟 (TTFT)',

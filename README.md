@@ -16,7 +16,7 @@
 
 ## Introduction
 
-TokenLive Admin is the operations and management console for the [TokenLive](https://github.com/tokenlive/tokenlive-gateway) ecosystem. It manages model providers, models, endpoints, tenant authorization, API keys, RBAC, observability views, and gateway policy configuration. Runtime request execution is handled by TokenLive Gateway; Admin focuses on configuring, auditing, and synchronizing the data that the gateway consumes.
+TokenLive Admin is the operations and management console for the [TokenLive](https://github.com/tokenlive/tokenlive-gateway) ecosystem. It manages model providers, models, endpoints, tenant authorization, API keys, RBAC, observability views, real-time command wall, and gateway policy configuration. Runtime request execution is handled by TokenLive Gateway; Admin focuses on configuring, auditing, and synchronizing the data that the gateway consumes.
 
 ### Online Demo
 
@@ -31,6 +31,12 @@ TokenLive Admin is the operations and management console for the [TokenLive](htt
 ![Model Detail Screenshot](./docs/images/model.jpg)
 
 ![Model Monitor Screenshot](./docs/images/model-monitor.jpg)
+
+![Real-Time Command Wall - Live Telemetry](./docs/images/screen-1.png)
+
+![Real-Time Command Wall - Ops Events](./docs/images/screen-2.png)
+
+![Real-Time Command Wall - Usage & Assets](./docs/images/screen-3.png)
 
 ## Features
 
@@ -49,6 +55,15 @@ A set of gateway policy configuration pages for managing:
 - **Load Balancing** — Endpoint load-balancing policy configuration
 - **Invocation Policies** — Failfast/failover behavior, retry rules, and fallback response configuration
 - **Policy Binding** — Bind policies by tenant, user, model, and policy priority
+
+### Real-Time Command Wall
+
+A fullscreen TV-wall monitoring dashboard designed for 7×24 operations display:
+
+- **Live Telemetry** — Real-time QPS, daily requests and success rate, token consumption and cache hit rate, daily cost, latency / TTFT, traffic & success-rate trends, top model performance ranking (Latency/P95, TTFT/P95, OTPS, tokens), live ops event stream, and upstream provider health matrix
+- **Ops Events** — Governance event breakdown (circuit breaks, rate limits, invocation failures, retry errors, model/endpoint failovers), event trends, type distribution, and live incident detail feed with alert preemption
+- **Usage & Assets** — Model P50/P95 latency vs. OTPS comparison, top provider calls and cost ranking, governance policy distribution, and platform asset totals (tenants, providers, models, endpoints)
+- **7×24 TV Wall Mode** — Auto-rotating slides with configurable intervals, fullscreen & keyboard shortcuts (`Space` pause/resume, `←/→` switch, `1–3` jump, `F` fullscreen, `Esc` exit), Screen Wake Lock, sliding JWT refresh, subtle anti-burn-in shift, and automatic polling fallback
 
 ### RBAC & System Management
 

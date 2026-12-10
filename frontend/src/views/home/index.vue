@@ -1745,6 +1745,7 @@ function modelRankingRowProps(record) {
 .telemetry-card {
     --telemetry-accent: #2f8cff;
     --telemetry-accent-rgb: 47, 140, 255;
+    height: 100%;
     min-height: 118px;
     border: 1px solid var(--dashboard-border);
     border-radius: 8px;
@@ -1819,11 +1820,12 @@ function modelRankingRowProps(record) {
 
 .telemetry-value {
     color: var(--dashboard-text);
-    font-size: 27px;
+    font-size: clamp(20px, 1.55vw, 27px);
     font-weight: 700;
     font-feature-settings: 'tnum'; /* 等宽数字，对齐更整齐 */
     line-height: 1.1;
     margin-bottom: 6px;
+    white-space: nowrap;
 }
 
 .telemetry-unit {

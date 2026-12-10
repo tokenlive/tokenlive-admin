@@ -124,7 +124,7 @@ export default {
     'pages.dashboard.metrics.cost.footer': 'Daily Cumulative Cost',
     'pages.dashboard.units.requests': 'requests',
     'pages.dashboard.units.cost': 'CNY',
-    'pages.dashboard.units.tokens': 'Tokens',
+    'pages.dashboard.units.tokens': 'tok',
     'pages.dashboard.metrics.avg_latency': 'Avg Latency',
     'pages.dashboard.metrics.avg_latency.footer': 'Avg request latency in last 5 minutes',
     'pages.dashboard.metrics.avg_ttft': 'Avg TTFT',
