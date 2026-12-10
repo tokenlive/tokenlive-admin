@@ -380,7 +380,7 @@ export default {
     'pages.provider.fetchModels.gemini.hint':
         '仅支持导入声明 generateContent 的 Gemini 模型；其他模型仍会展示，但不可选择。Token 上限来自原生接口，缺失时显示未知，不推测流式、工具或视觉能力。',
     'pages.provider.fetchModels.gemini.hint_short':
-        '仅支持导入声明 generateContent 的模型；Token 上限取自原生接口（缺失显示未知）',
+        '仅支持导入声明 generateContent 的模型（默认开启 gemini_generate_content / gemini_interactions）；Token 上限取自原生接口（缺失显示未知）',
     'pages.provider.fetchModels.gemini.filter.supported': '可导入',
     'pages.provider.fetchModels.gemini.filter.all': '全部',
     'pages.provider.fetchModels.gemini.filter.unsupported': '不可导入',
@@ -391,13 +391,13 @@ export default {
     'pages.provider.fetchModels.gemini.show_all_models': '查看全部 {count} 个模型',
     'pages.provider.fetchModels.gemini.provider_badge': '供应商：{owner}',
     'pages.provider.fetchModels.gemini.unsupported':
-        '网关仅支持 gemini_generate_content；未声明 generateContent 的模型（包括仅支持 embedContent 的模型）不可导入。',
+        '网关 Gemini 协议支持 gemini_generate_content 与 gemini_interactions；未声明 generateContent 的模型（包括仅支持 embedContent 的模型）不可导入。',
     'pages.provider.fetchModels.base_url.changed': 'Base URL 已修改，请先重新点击“获取模型”后再确认导入',
     'pages.provider.fetchModels.mapping.duplicate_code': '同批次中存在重复的新建模型编码：{code}，请修改后再保存',
     'pages.provider.fetchModels.mapping.existing_code_conflict':
         '模型编码或名称 {code} 已在系统中存在，请改为映射到已有模型或修改新编码',
     'pages.provider.fetchModels.mapping.gemini.request_type_warning':
-        '所选已有模型未启用 gemini_generate_content，导入后请在模型配置中补充该请求类型',
+        '所选已有模型未启用 gemini_generate_content 或 gemini_interactions，导入后请在模型配置中补充对应请求类型',
     'pages.provider.fetchModels.mapping.joycode.responses_required':
         '该 JoyCode 模型需要 Responses。请映射到仅启用 Responses 的模型，或创建新模型。',
     'pages.provider.fetchModels.mapping.title': '确认导入模型与系统模型映射',

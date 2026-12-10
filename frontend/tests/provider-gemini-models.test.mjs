@@ -6,6 +6,7 @@ import { parse, compileScript, compileTemplate } from '@vue/compiler-sfc'
 import { Comment, createRenderer, h, nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import zh from '../src/locales/lang/zh-CN/pages.js'
+import en from '../src/locales/lang/en-US/pages.js'
 import {
     GEMINI_OTHER_FAMILY,
     buildEndpointCode,
@@ -27,6 +28,12 @@ const stubs = {
     '@/config': moduleURL('export const config = () => true'),
     'ant-design-vue': moduleURL(
         'export const message = new Proxy({}, {get: (_, type) => text => { globalThis.__providerMessages.push({type,text}); return type === "loading" ? () => {} : undefined }})'
+    ),
+    '@/utils/spaceStorage': moduleURL(
+        'export const initSpaceCode = () => "demo"; export const setCurrentSpaceCode = () => {}'
+    ),
+    '@/hooks': moduleURL(
+        `export {default as useForm} from ${JSON.stringify(new URL('../src/hooks/useForm.js', import.meta.url).href)}; export {default as useModal} from ${JSON.stringify(new URL('../src/hooks/useModal.js', import.meta.url).href)}`
     ),
 }
 const tags = new Set()
@@ -66,6 +73,7 @@ registerHooks({
 
 const { default: FetchModelsDrawer } = await import('../src/views/resource/ProviderFetchModelsDrawer.vue')
 const { default: ImportMappingDialog } = await import('../src/views/resource/ProviderImportMappingDialog.vue')
+const { default: ModelEditDialog } = await import('../src/views/resource/ModelEditDialog.vue')
 
 const renderer = createRenderer({
     createElement: (tag) => ({ tag, children: [], props: {} }),
@@ -639,7 +647,7 @@ test('Gemini mapping uses imported limits, no inferred abilities, edited system 
     const created = writes[0].payload
     assert.equal(created.model_code, 'my-edited-code')
     assert.equal(created.model_name, 'my-edited-code')
-    assert.deepEqual(JSON.parse(created.request_types), ['gemini_generate_content'])
+    assert.deepEqual(JSON.parse(created.request_types), ['gemini_generate_content', 'gemini_interactions'])
     assert.equal(created.context_length, 1048576)
     assert.equal(created.max_output_tokens, 65536)
     assert.deepEqual(JSON.parse(created.abilities), [])
@@ -692,6 +700,42 @@ test('Gemini mapping adds native metadata to existing model endpoints, excludes 
     assert.ok(writes[0].payload.code.startsWith('ep-system-code-'))
     assert.deepEqual(writes[0].payload.metadata, nativeMetadata)
     assert.ok(globalThis.__providerMessages.some((m) => m.type === 'warning' && /gemini_generate_content/.test(m.text)))
+    assert.ok(globalThis.__providerMessages.some((m) => m.type === 'warning' && /gemini_interactions/.test(m.text)))
+    const enWarning = en['pages.provider.fetchModels.mapping.gemini.request_type_warning']
+    assert.match(enWarning, /gemini_generate_content/)
+    assert.match(enWarning, /gemini_interactions/)
+})
+
+test('Gemini mapping accepts existing models with only gemini_interactions without warning, and ModelEditDialog exposes gemini_interactions', async (t) => {
+    const interactionsOnly = existingModelRecord({
+        id: 'existing-interactions',
+        model_code: 'interactions-code',
+        model_name: 'Interactions Only Model',
+        request_types: '["gemini_interactions"]',
+    })
+    const writes = importAPI({ getModelList: async () => ({ success: true, data: [interactionsOnly] }) })
+    const mapping = mount(ImportMappingDialog)
+    t.after(() => mapping.app.unmount())
+    await mapping.state.handleOpen(importContext([nativeModel()]))
+    mapping.state.mapping['gemini-2.0-flash'] = interactionsOnly.id
+    await nextTick()
+    assert.equal(mapping.state.hasIncompatibleExistingRequestTypes(interactionsOnly.id), false)
+    await nodes(mapping.root, 'a-modal')[0].props.onOk()
+    assert.deepEqual(
+        writes.map((write) => write.type),
+        ['endpoint']
+    )
+    assert.equal(
+        globalThis.__providerMessages.some((m) => m.type === 'warning'),
+        false
+    )
+
+    const editDialog = mount(ModelEditDialog, { spaceOptions: [{ code: 'demo', name: 'Demo' }] })
+    t.after(() => editDialog.app.unmount())
+    await nextTick()
+    const optionValues = nodes(editDialog.root, 'a-select-option').map((node) => node.props.value)
+    assert.ok(optionValues.includes('gemini_generate_content'))
+    assert.ok(optionValues.includes('gemini_interactions'))
 })
 
 test('Mapping prevalidates duplicate new codes and conflicts with existing models before writing', async (t) => {

@@ -692,9 +692,13 @@ func (e *Endpoint) Test(ctx context.Context, formItem *schema.EndpointForm) (*sc
 			"max_tokens": 1,
 			"stream":     false,
 		})
-	case endpointProbeGemini:
+	case endpointProbeGemini, endpointProbeGeminiInteractions:
 		var err error
-		reqURL, reqBody, err = buildGeminiProbe(url, realModel)
+		if probeKind == endpointProbeGeminiInteractions {
+			reqURL, reqBody, err = buildGeminiInteractionsProbe(url, realModel)
+		} else {
+			reqURL, reqBody, err = buildGeminiProbe(url, realModel)
+		}
 		if err != nil {
 			return &schema.EndpointTestResult{
 				Success: false,
@@ -748,7 +752,7 @@ func (e *Endpoint) Test(ctx context.Context, formItem *schema.EndpointForm) (*sc
 			req.Header.Set("client", "JoyCodeIDE")
 			req.Header.Set("clientVersion", "3.8.61")
 			req.Header.Set("Content-Type", "application/json; charset=UTF-8")
-		} else if probeKind == endpointProbeGemini {
+		} else if probeKind.isGemini() {
 			req.Header.Set("x-goog-api-key", apiKey)
 		} else {
 			req.Header.Set("Authorization", "Bearer "+apiKey)
@@ -771,7 +775,7 @@ func (e *Endpoint) Test(ctx context.Context, formItem *schema.EndpointForm) (*sc
 
 	// 6. 执行请求并测量耗时
 	client := &http.Client{}
-	if probeKind == endpointProbeGemini {
+	if probeKind.isGemini() {
 		client.CheckRedirect = func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }
 	}
 	startTime := time.Now()
@@ -882,6 +886,9 @@ func (e *Endpoint) Test(ctx context.Context, formItem *schema.EndpointForm) (*sc
 
 	} else if probeKind == endpointProbeGemini {
 		return evaluateGeminiTestResult(resp.StatusCode, latency, bodyBytes, rawDetail)
+
+	} else if probeKind == endpointProbeGeminiInteractions {
+		return evaluateGeminiInteractionsTestResult(resp.StatusCode, latency, bodyBytes, rawDetail)
 
 	} else if protocol == "anthropic" {
 		// 校验 Anthropic Chat
@@ -994,10 +1001,15 @@ const (
 	endpointProbeResponses
 	endpointProbeAnthropic
 	endpointProbeGemini
+	endpointProbeGeminiInteractions
 	endpointProbeJoyCode
 	endpointProbeEmbedding
 	endpointProbeImageGeneration
 )
+
+func (k endpointProbeKind) isGemini() bool {
+	return k == endpointProbeGemini || k == endpointProbeGeminiInteractions
+}
 
 func selectEndpointProbeKind(protocol string, requestTypes []string, isCodex bool) endpointProbeKind {
 	if isCodex {
@@ -1011,6 +1023,7 @@ func selectEndpointProbeKind(protocol string, requestTypes []string, isCodex boo
 	hasResponses := false
 	hasMessages := false
 	hasGemini := false
+	hasGeminiInteractions := false
 	hasChat := false
 	for _, cap := range requestTypes {
 		switch strings.TrimSpace(cap) {
@@ -1024,15 +1037,26 @@ func selectEndpointProbeKind(protocol string, requestTypes []string, isCodex boo
 			hasMessages = true
 		case "gemini_generate_content":
 			hasGemini = true
+		case "gemini_interactions":
+			hasGeminiInteractions = true
 		case "chat_completion":
 			hasChat = true
 		}
 	}
-	if hasEmbedding && !hasResponses && !hasMessages && !hasGemini && !hasChat {
+	if hasEmbedding && !hasResponses && !hasMessages && !hasGemini && !hasGeminiInteractions && !hasChat {
 		return endpointProbeEmbedding
 	}
-	if protocol == "gemini" || (hasGemini && !hasChat && !hasResponses && !hasMessages) {
+	if protocol == "gemini" {
+		if hasGeminiInteractions && !hasGemini {
+			return endpointProbeGeminiInteractions
+		}
 		return endpointProbeGemini
+	}
+	if hasGemini && !hasChat && !hasResponses && !hasMessages {
+		return endpointProbeGemini
+	}
+	if hasGeminiInteractions && !hasGemini && !hasChat && !hasResponses && !hasMessages {
+		return endpointProbeGeminiInteractions
 	}
 	if protocol == "anthropic" || (hasMessages && !hasChat && !hasResponses) {
 		return endpointProbeAnthropic
@@ -1043,14 +1067,22 @@ func selectEndpointProbeKind(protocol string, requestTypes []string, isCodex boo
 	return endpointProbeChat
 }
 
-func buildGeminiProbe(baseURL, model string) (string, []byte, error) {
+func normalizeGeminiProbeTarget(baseURL, model string) (string, string, error) {
 	normalizedBase, err := normalizeGeminiModelsBaseURL(baseURL)
 	if err != nil {
-		return "", nil, err
+		return "", "", err
 	}
 	modelID := strings.TrimPrefix(strings.TrimSpace(model), "models/")
 	if modelID == "" {
-		return "", nil, errors.BadRequest("", "Gemini 探测缺少模型名称")
+		return "", "", errors.BadRequest("", "Gemini 探测缺少模型名称")
+	}
+	return normalizedBase, modelID, nil
+}
+
+func buildGeminiProbe(baseURL, model string) (string, []byte, error) {
+	normalizedBase, modelID, err := normalizeGeminiProbeTarget(baseURL, model)
+	if err != nil {
+		return "", nil, err
 	}
 	reqURL := normalizedBase + "/models/" + url.PathEscape(modelID) + ":generateContent"
 	reqBody, _ := json.Marshal(map[string]interface{}{
@@ -1069,6 +1101,115 @@ func buildGeminiProbe(baseURL, model string) (string, []byte, error) {
 	return reqURL, reqBody, nil
 }
 
+func buildGeminiInteractionsProbe(baseURL, model string) (string, []byte, error) {
+	normalizedBase, modelID, err := normalizeGeminiProbeTarget(baseURL, model)
+	if err != nil {
+		return "", nil, err
+	}
+	reqURL := normalizedBase + "/interactions"
+	reqBody, _ := json.Marshal(map[string]interface{}{
+		"model": modelID,
+		"input": "ping",
+		"store": false,
+		"generation_config": map[string]interface{}{
+			"max_output_tokens": 1,
+		},
+	})
+	return reqURL, reqBody, nil
+}
+
+type geminiAPIError struct {
+	Code    json.RawMessage `json:"code"`
+	Message string          `json:"message"`
+	Status  string          `json:"status"`
+}
+
+func endpointProbeFailure(latency int64, msg, rawDetail string) *schema.EndpointTestResult {
+	return &schema.EndpointTestResult{
+		Success:   false,
+		LatencyMs: latency,
+		Message:   msg,
+		Detail:    rawDetail,
+	}
+}
+
+func formatGeminiErrorCode(rawCode json.RawMessage) string {
+	trimmed := bytes.TrimSpace(rawCode)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return ""
+	}
+	var intCode int64
+	if json.Unmarshal(trimmed, &intCode) == nil {
+		if intCode != 0 {
+			return fmt.Sprintf("code %d", intCode)
+		}
+		return ""
+	}
+	var strCode string
+	if json.Unmarshal(trimmed, &strCode) == nil {
+		if strCode = strings.TrimSpace(strCode); strCode != "" {
+			return fmt.Sprintf("code %s", strCode)
+		}
+	}
+	return ""
+}
+
+func parseGeminiAPIError(rawErr json.RawMessage) (string, bool) {
+	trimmed := bytes.TrimSpace(rawErr)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return "", false
+	}
+
+	switch trimmed[0] {
+	case '"':
+		var msg string
+		if json.Unmarshal(trimmed, &msg) == nil {
+			msg = strings.TrimSpace(msg)
+			if msg == "" {
+				return "", false
+			}
+			return msg, true
+		}
+	case '{':
+		var fields map[string]json.RawMessage
+		if json.Unmarshal(trimmed, &fields) == nil && len(fields) == 0 {
+			return "", false
+		}
+		var apiErr geminiAPIError
+		_ = json.Unmarshal(trimmed, &apiErr)
+		if msg := strings.TrimSpace(apiErr.Message); msg != "" {
+			return msg, true
+		}
+		if status := strings.TrimSpace(apiErr.Status); status != "" {
+			return status, true
+		}
+		if codeMsg := formatGeminiErrorCode(apiErr.Code); codeMsg != "" {
+			return codeMsg, true
+		}
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(trimmed, &items) == nil && len(items) == 0 {
+			return "", false
+		}
+	}
+	return string(trimmed), true
+}
+
+func evaluateGeminiErrorResult(statusCode int, latency int64, rawDetail string, rawErr json.RawMessage) *schema.EndpointTestResult {
+	errMsg, hasErr := parseGeminiAPIError(rawErr)
+	if statusCode != http.StatusOK {
+		msg := fmt.Sprintf("上游返回错误状态码: %d", statusCode)
+		if errMsg != "" {
+			msg = fmt.Sprintf("上游返回错误状态码: %d (%s)", statusCode, errMsg)
+		}
+		return endpointProbeFailure(latency, msg, rawDetail)
+	}
+	if hasErr {
+		return endpointProbeFailure(latency, fmt.Sprintf("Gemini 上游返回业务报错: %s", errMsg), rawDetail)
+	}
+	return nil
+}
+
 func evaluateGeminiTestResult(statusCode int, latency int64, bodyBytes []byte, rawDetail string) (*schema.EndpointTestResult, error) {
 	var geminiResp struct {
 		Candidates []struct {
@@ -1078,44 +1219,17 @@ func evaluateGeminiTestResult(statusCode int, latency int64, bodyBytes []byte, r
 				} `json:"parts"`
 			} `json:"content"`
 		} `json:"candidates"`
-		Error *struct {
-			Code    int    `json:"code"`
-			Message string `json:"message"`
-			Status  string `json:"status"`
-		} `json:"error"`
+		Error json.RawMessage `json:"error"`
 	}
 
 	_ = json.Unmarshal(bodyBytes, &geminiResp)
 
-	if statusCode != http.StatusOK {
-		errMsg := fmt.Sprintf("上游返回错误状态码: %d", statusCode)
-		if geminiResp.Error != nil && strings.TrimSpace(geminiResp.Error.Message) != "" {
-			errMsg = fmt.Sprintf("上游返回错误状态码: %d (%s)", statusCode, geminiResp.Error.Message)
-		}
-		return &schema.EndpointTestResult{
-			Success:   false,
-			LatencyMs: latency,
-			Message:   errMsg,
-			Detail:    rawDetail,
-		}, nil
-	}
-
-	if geminiResp.Error != nil && strings.TrimSpace(geminiResp.Error.Message) != "" {
-		return &schema.EndpointTestResult{
-			Success:   false,
-			LatencyMs: latency,
-			Message:   fmt.Sprintf("Gemini 上游返回业务报错: %s", geminiResp.Error.Message),
-			Detail:    rawDetail,
-		}, nil
+	if errRes := evaluateGeminiErrorResult(statusCode, latency, rawDetail, geminiResp.Error); errRes != nil {
+		return errRes, nil
 	}
 
 	if len(geminiResp.Candidates) == 0 {
-		return &schema.EndpointTestResult{
-			Success:   false,
-			LatencyMs: latency,
-			Message:   "上游响应不符合 Gemini 规范 (未获取到 candidates 数组)",
-			Detail:    rawDetail,
-		}, nil
+		return endpointProbeFailure(latency, "上游响应不符合 Gemini 规范 (未获取到 candidates 数组)", rawDetail), nil
 	}
 
 	detailText := "连接成功 (未返回文本内容)"
@@ -1131,6 +1245,124 @@ func evaluateGeminiTestResult(statusCode int, latency int64, bodyBytes []byte, r
 		Message:   "测试连接成功",
 		Detail:    detailText,
 	}, nil
+}
+
+func evaluateGeminiInteractionsTestResult(statusCode int, latency int64, bodyBytes []byte, rawDetail string) (*schema.EndpointTestResult, error) {
+	trimmed := bytes.TrimSpace(bodyBytes)
+	var resp struct {
+		Status  string          `json:"status"`
+		Outputs json.RawMessage `json:"outputs"`
+		Steps   json.RawMessage `json:"steps"`
+		Error   json.RawMessage `json:"error"`
+	}
+
+	isJSONObject := len(trimmed) > 0 && trimmed[0] == '{'
+	var unmarshalErr error
+	if isJSONObject {
+		unmarshalErr = json.Unmarshal(trimmed, &resp)
+	}
+
+	if errRes := evaluateGeminiErrorResult(statusCode, latency, rawDetail, resp.Error); errRes != nil {
+		return errRes, nil
+	}
+	if !isJSONObject || unmarshalErr != nil {
+		return endpointProbeFailure(latency, "上游响应不符合 Gemini Interactions 规范 (无效 JSON)", rawDetail), nil
+	}
+	if strings.EqualFold(strings.TrimSpace(resp.Status), "failed") {
+		return endpointProbeFailure(latency, "Gemini Interactions 上游返回失败状态", rawDetail), nil
+	}
+
+	detailText := extractGeminiInteractionsArrayText(resp.Outputs, 0)
+	if detailText == "" {
+		detailText = extractGeminiInteractionsArrayText(resp.Steps, 0)
+	}
+	if detailText == "" {
+		detailText = "连接成功 (未返回文本内容)"
+	}
+
+	return &schema.EndpointTestResult{
+		Success:   true,
+		LatencyMs: latency,
+		Message:   "测试连接成功",
+		Detail:    detailText,
+	}, nil
+}
+
+func extractGeminiInteractionsArrayText(raw json.RawMessage, depth int) string {
+	if depth > 8 {
+		return ""
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '[' {
+		return ""
+	}
+	var items []json.RawMessage
+	if json.Unmarshal(trimmed, &items) != nil {
+		return ""
+	}
+	return extractFirstGeminiInteractionsText(items, depth)
+}
+
+func extractGeminiInteractionsString(raw json.RawMessage) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || trimmed[0] != '"' {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(trimmed, &text) == nil && strings.TrimSpace(text) != "" {
+		return text
+	}
+	return ""
+}
+
+func extractFirstGeminiInteractionsText(items []json.RawMessage, depth int) string {
+	if depth > 8 {
+		return ""
+	}
+	for _, item := range items {
+		if text := extractGeminiInteractionsRawText(item, depth); text != "" {
+			return text
+		}
+	}
+	return ""
+}
+
+func extractGeminiInteractionsRawText(raw json.RawMessage, depth int) string {
+	if depth > 8 {
+		return ""
+	}
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return ""
+	}
+	switch trimmed[0] {
+	case '"':
+		return extractGeminiInteractionsString(trimmed)
+	case '[':
+		return extractGeminiInteractionsArrayText(trimmed, depth+1)
+	case '{':
+		var node struct {
+			Text    json.RawMessage `json:"text"`
+			Content json.RawMessage `json:"content"`
+			Output  json.RawMessage `json:"output"`
+			Parts   json.RawMessage `json:"parts"`
+		}
+		if json.Unmarshal(trimmed, &node) == nil {
+			if text := extractGeminiInteractionsString(node.Text); text != "" {
+				return text
+			}
+			if text := extractGeminiInteractionsRawText(node.Content, depth+1); text != "" {
+				return text
+			}
+			if text := extractGeminiInteractionsRawText(node.Output, depth+1); text != "" {
+				return text
+			}
+			if text := extractGeminiInteractionsArrayText(node.Parts, depth+1); text != "" {
+				return text
+			}
+		}
+	}
+	return ""
 }
 
 func buildJoyCodeProbe(baseURL, model string, requestTypes []string) (string, []byte, error) {

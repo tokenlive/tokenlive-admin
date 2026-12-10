@@ -388,7 +388,7 @@ export default {
     'pages.provider.fetchModels.gemini.hint':
         'Only Gemini models declaring generateContent can be imported. Other models remain visible but cannot be selected. Token limits come from the native API; missing limits are unknown. Streaming, tool, and vision abilities are not inferred.',
     'pages.provider.fetchModels.gemini.hint_short':
-        'Only models declaring generateContent can be imported; token limits come from the native API.',
+        'Only models declaring generateContent can be imported (enables gemini_generate_content / gemini_interactions by default); token limits come from the native API.',
     'pages.provider.fetchModels.gemini.filter.supported': 'Importable',
     'pages.provider.fetchModels.gemini.filter.all': 'All',
     'pages.provider.fetchModels.gemini.filter.unsupported': 'Unsupported',
@@ -399,14 +399,14 @@ export default {
     'pages.provider.fetchModels.gemini.show_all_models': 'Show all {count} models',
     'pages.provider.fetchModels.gemini.provider_badge': 'Provider: {owner}',
     'pages.provider.fetchModels.gemini.unsupported':
-        'The gateway only supports gemini_generate_content. Models without generateContent (including embedContent-only models) cannot be imported.',
+        'The gateway Gemini protocol supports gemini_generate_content and gemini_interactions. Models without generateContent (including embedContent-only models) cannot be imported.',
     'pages.provider.fetchModels.base_url.changed': 'Base URL has changed. Fetch models again before confirming import.',
     'pages.provider.fetchModels.mapping.duplicate_code':
         'Duplicate new model code in this batch: {code}. Rename before saving.',
     'pages.provider.fetchModels.mapping.existing_code_conflict':
         'Model code or name {code} already exists. Map to the existing model or choose another code.',
     'pages.provider.fetchModels.mapping.gemini.request_type_warning':
-        'The selected existing model does not enable gemini_generate_content. Add it in model settings after import.',
+        'The selected existing model does not enable gemini_generate_content or gemini_interactions. Add either request type in model settings after import.',
     'pages.provider.fetchModels.mapping.joycode.responses_required':
         'This JoyCode model requires Responses. Map it to a Responses-only model or create a new model.',
     'pages.provider.fetchModels.mapping.title': 'Map imported models to system models',

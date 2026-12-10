@@ -159,6 +159,8 @@ func normalizeGeminiModelsBaseURL(baseURL string) (string, error) {
 		switch {
 		case strings.HasSuffix(lowerPath, "/models"):
 			u.Path = strings.TrimRight(u.Path[:len(u.Path)-len("/models")], "/")
+		case strings.HasSuffix(lowerPath, "/interactions"):
+			u.Path = strings.TrimRight(u.Path[:len(u.Path)-len("/interactions")], "/")
 		case strings.HasSuffix(lowerPath, "/openai"):
 			u.Path = strings.TrimRight(u.Path[:len(u.Path)-len("/openai")], "/")
 		default:

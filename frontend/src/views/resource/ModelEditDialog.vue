@@ -70,6 +70,7 @@
                     <a-select-option value="responses">Responses (OpenAI Beta/Compat)</a-select-option>
                     <a-select-option value="messages">Messages (Claude)</a-select-option>
                     <a-select-option value="gemini_generate_content">Gemini Generate Content</a-select-option>
+                    <a-select-option value="gemini_interactions">Gemini Interactions</a-select-option>
                     <a-select-option value="embedding">Embedding</a-select-option>
                     <a-select-option value="image_generation">Image Generation</a-select-option>
                     <a-select-option value="audio">Audio</a-select-option>

@@ -208,7 +208,10 @@ function hasIncompatibleExistingRequestTypes(modelId) {
     }
     const existing = existingModels.value.find((m) => m.id === modelId)
     if (!existing) return false
-    return !modelSupportsRequestType(existing, 'gemini_generate_content')
+    return (
+        !modelSupportsRequestType(existing, 'gemini_generate_content') &&
+        !modelSupportsRequestType(existing, 'gemini_interactions')
+    )
 }
 
 function isJoyCodeResponses(model) {
@@ -294,19 +297,19 @@ async function handleOk() {
                     ((importContext.value.auth_type || '') === 'oauth_token' &&
                         (importContext.value.base_url || '').toLowerCase().includes('chatgpt.com'))
                 const upstreamID = selectedModel.id.toLowerCase()
-                let requestType = 'chat_completion'
+                let requestTypes = ['chat_completion']
                 switch (true) {
                     case isGeminiImport:
-                        requestType = 'gemini_generate_content'
+                        requestTypes = ['gemini_generate_content', 'gemini_interactions']
                         break
                     case isJoyCodeResponses(selectedModel):
-                        requestType = 'responses'
+                        requestTypes = ['responses']
                         break
                     case upstreamID.includes('embed'):
-                        requestType = 'embedding'
+                        requestTypes = ['embedding']
                         break
                     case isCodexImport || upstreamID.includes('responses'):
-                        requestType = 'responses'
+                        requestTypes = ['responses']
                         break
                 }
 
@@ -314,7 +317,7 @@ async function handleOk() {
                     model_name: modelCodeForEp,
                     model_code: modelCodeForEp,
                     space_code: importContext.value.space_code,
-                    request_types: JSON.stringify([requestType]),
+                    request_types: JSON.stringify(requestTypes),
                     context_length:
                         isGeminiImport && isValidTokenLimit(selectedModel.input_token_limit)
                             ? selectedModel.input_token_limit

@@ -29,6 +29,18 @@ func TestNormalizeRequestTypesForProtocol(t *testing.T) {
 			in:       []string{"chat_completion", "chat_completion"},
 			want:     []string{"chat_completion"},
 		},
+		{
+			name:     "gemini preserves gemini_interactions",
+			protocol: "gemini",
+			in:       []string{"gemini_interactions"},
+			want:     []string{"gemini_interactions"},
+		},
+		{
+			name:     "gemini preserves both generate_content and interactions",
+			protocol: "gemini",
+			in:       []string{"gemini_generate_content", "gemini_interactions"},
+			want:     []string{"gemini_generate_content", "gemini_interactions"},
+		},
 	}
 
 	for _, tt := range tests {
