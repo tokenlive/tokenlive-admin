@@ -194,9 +194,17 @@
                         <span class="panel-accent panel-accent--emerald"></span>
                         <span>{{ t('pages.screen.panel.providerHealth') }}</span>
                     </div>
-                    <span class="panel-tag">{{
-                        providerReadFailed ? t('pages.screen.data.stale') : providerCards.length
-                    }}</span>
+                    <div class="panel-tags">
+                        <span
+                            v-if="!providerReadFailed && providerCallsRetentionLimited"
+                            class="panel-tag panel-tag--warn"
+                            :title="t('pages.monitoring.measurement.reason.outside_retention')">
+                            {{ t('pages.screen.label.recent2hOnly') }}
+                        </span>
+                        <span class="panel-tag">{{
+                            providerReadFailed ? t('pages.screen.data.stale') : providerCards.length
+                        }}</span>
+                    </div>
                 </header>
                 <div class="panel-body">
                     <div
@@ -231,7 +239,7 @@
                                 </span>
                             </div>
                             <div class="provider-metrics tabular-nums">
-                                <div>
+                                <div :title="p.callsHint">
                                     <small>{{ t('pages.screen.label.calls') }}</small>
                                     <strong>{{ p.callsDisplay }}</strong>
                                 </div>
@@ -265,7 +273,7 @@ import { CheckCircleOutlined } from '@ant-design/icons-vue'
 import { useChartAutoTooltip } from '@/composables/useChartAutoTooltip'
 import { monitoringChart } from '@/utils/monitoring-chart'
 import { monitoringSuccessRates } from '@/utils/monitoring-snapshot'
-import { metricValue } from '@/utils/metric-observation'
+import { metricDisplay, metricValue } from '@/utils/metric-observation'
 
 defineOptions({
     name: 'ScreenOverviewSlide',
@@ -533,9 +541,16 @@ function rateClass(sr) {
 
 const providerReadFailed = computed(() => ['error', 'unavailable'].includes(props.monitoring?.providers?.state))
 
+const providerCallsRetentionLimited = computed(() =>
+    (props.providerRanking || [])
+        .slice(0, 8)
+        .some((item) => item?.calls?.state === 'partial' && item?.calls?.reason === 'outside_retention')
+)
+
 const providerCards = computed(() => {
     return (props.providerRanking || []).slice(0, 8).map((item, idx) => {
         const calls = metricValue(item.calls)?.total ?? null
+        const callsDisplayInfo = item.calls ? metricDisplay(item.calls, t, (val) => val.total.toLocaleString()) : null
         const sr = metricValue(item.success_rate)
         const lat = metricValue(item.avg_latency_ms)
         const epCount = metricValue(item.endpoint_count)
@@ -553,6 +568,7 @@ const providerCards = computed(() => {
             openBreakers,
             endpointText: epCount == null ? '— EP' : `${epCount} EP`,
             callsDisplay: calls == null ? '—' : calls.toLocaleString(),
+            callsHint: callsDisplayInfo?.hint || '',
             rateDisplay: sr == null ? '—' : `${sr.toFixed(1)}%`,
             ratePercent: sr == null ? 0 : Math.max(0, Math.min(100, sr)),
             latencyDisplay: formatSeconds(lat),
@@ -651,12 +667,24 @@ const providerCards = computed(() => {
     }
 }
 
+.panel-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .panel-tag {
     font-size: clamp(11px, 0.7vw, 13px);
     color: rgba(148, 163, 184, 0.85);
     background: rgba(148, 163, 184, 0.1);
     padding: 2px 8px;
     border-radius: 999px;
+
+    &--warn {
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.28);
+    }
 }
 
 .panel-pills {

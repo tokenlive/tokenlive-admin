@@ -119,9 +119,17 @@
                             }}
                         </span>
                     </div>
-                    <span class="panel-tag">
-                        Top {{ showAPIKeyPanel ? apiKeyRows.length : providerTopRows.length }}
-                    </span>
+                    <div class="panel-tags">
+                        <span
+                            v-if="!showAPIKeyPanel && providerCallsRetentionLimited"
+                            class="panel-tag panel-tag--warn"
+                            :title="t('pages.monitoring.measurement.reason.outside_retention')">
+                            {{ t('pages.screen.label.recent2hOnly') }}
+                        </span>
+                        <span class="panel-tag">
+                            Top {{ showAPIKeyPanel ? apiKeyRows.length : providerTopRows.length }}
+                        </span>
+                    </div>
                 </header>
                 <div class="panel-body ranking-body">
                     <template v-if="showAPIKeyPanel">
@@ -470,6 +478,12 @@ function formatCount(val) {
     )
 }
 
+const providerCallsRetentionLimited = computed(() =>
+    (props.providerRanking || [])
+        .slice(0, 8)
+        .some((item) => item?.calls?.state === 'partial' && item?.calls?.reason === 'outside_retention')
+)
+
 const providerTopRows = computed(() => {
     const sorted = [...(props.providerRanking || [])].sort((a, b) => {
         const costDiff = (metricValue(b.total_cost) ?? -1) - (metricValue(a.total_cost) ?? -1)
@@ -636,12 +650,24 @@ const policyChartOptions = computed(() => {
     }
 }
 
+.panel-tags {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .panel-tag {
     font-size: clamp(11px, 0.7vw, 13px);
     color: rgba(148, 163, 184, 0.85);
     background: rgba(148, 163, 184, 0.1);
     padding: 2px 8px;
     border-radius: 999px;
+
+    &--warn {
+        color: #fbbf24;
+        background: rgba(251, 191, 36, 0.14);
+        border: 1px solid rgba(251, 191, 36, 0.28);
+    }
 }
 
 .panel-pills {

@@ -41,6 +41,7 @@ func TestKeyShapes(t *testing.T) {
 		{k.Status.Model("gpt-5", 12, gatewaycontract.MetricDurationMs), "aigw:status:model:gpt-5:12:dur_ms"},
 		{k.Status.Endpoint("ep1", 12, gatewaycontract.MetricSuccess), "aigw:status:endpoint:ep1:12:s"},
 		{k.Status.Provider("openai", 12, gatewaycontract.MetricFailure), "aigw:status:provider:openai:12:f"},
+		{k.Status.DailyProvider("openai", "2026-10-10", gatewaycontract.MetricSuccess), "aigw:status:daily:provider:openai:2026-10-10:s"},
 		{k.Status.Daily(gatewaycontract.DailyRequests, "2026-10-10"), "aigw:status:daily:req:2026-10-10"},
 		{k.Status.Daily(gatewaycontract.DailyInputTokens, "2026-10-10"), "aigw:status:daily:input_tokens:2026-10-10"},
 		{k.Status.Daily(gatewaycontract.DailyOutputTokens, "2026-10-10"), "aigw:status:daily:output_tokens:2026-10-10"},

@@ -1937,6 +1937,7 @@ export default {
     'pages.screen.col.latencyP95': 'Latency / P95',
     'pages.screen.col.ttftP95': 'TTFT / P95',
     'pages.screen.label.calls': 'Calls',
+    'pages.screen.label.recent2hOnly': 'Last 2h only',
     'pages.screen.label.breaker': 'Open',
     'pages.screen.label.failover': 'Failover',
     'pages.screen.label.latestCount': 'Latest {count}',

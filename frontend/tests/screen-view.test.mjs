@@ -113,3 +113,94 @@ test('the first new live breaker preempts the slide, and session loss shuts down
     assert.deepEqual(navigations, [{ name: 'login' }])
     assert.equal(state.canViewScreen, false)
 })
+
+test('overview slide surfaces retention-limited provider calls only when partial outside_retention', async (t) => {
+    const metricObsSource = await readFile(new URL('../src/utils/metric-observation.js', import.meta.url), 'utf8')
+    const metricObs = await import(`data:text/javascript;base64,${Buffer.from(metricObsSource).toString('base64')}`)
+    const slideSource = await readFile(
+        new URL('../src/views/screen/components/ScreenOverviewSlide.vue', import.meta.url),
+        'utf8'
+    )
+    const { descriptor: slideDesc } = parse(slideSource)
+    const { content: slideContent } = compileScript(slideDesc, {
+        id: 'screen-overview-slide-test',
+        genDefaultAs: 'OverviewSlide',
+    })
+    const slideImports = babelParse(slideContent, { sourceType: 'module' }).program.body.filter(
+        ({ type }) => type === 'ImportDeclaration'
+    )
+    let slideScript = slideContent
+    for (const statement of [...slideImports].reverse()) {
+        slideScript = slideScript.slice(0, statement.start) + slideScript.slice(statement.end)
+    }
+    const slideBindings = slideImports.flatMap((statement) =>
+        statement.specifiers.map((specifier) => ({
+            module: statement.source.value,
+            local: specifier.local.name,
+            exported: specifier.imported?.name || 'default',
+        }))
+    )
+    const loadSlide = new Function(...slideBindings.map(({ local }) => local), `${slideScript}\nreturn OverviewSlide`)
+    const deps = {
+        vue: Vue,
+        'vue-i18n': { useI18n: () => ({ locale: Vue.ref('zh-cn'), t: (key) => `t:${key}` }) },
+        '@ant-design/icons-vue': {},
+        '@/composables/useChartAutoTooltip': { useChartAutoTooltip: () => ({ bindChart: () => {} }) },
+        '@/utils/monitoring-chart': { monitoringChart: () => ({ mode: 'empty' }) },
+        '@/utils/monitoring-snapshot': { monitoringSuccessRates: () => [] },
+        '@/utils/metric-observation': metricObs,
+    }
+    const OverviewSlide = loadSlide(...slideBindings.map(({ module, exported }) => deps[module]?.[exported]))
+    OverviewSlide.render = () => null
+
+    const ranking = Vue.ref([
+        {
+            provider_id: 'p1',
+            provider_code: 'JoyCode',
+            provider_name: 'JoyCode',
+            calls: {
+                state: 'partial',
+                reason: 'outside_retention',
+                source: 'redis',
+                scope: 'upstream_call',
+                value: { total: 26, success: 25, failure: 1 },
+            },
+            success_rate: { state: 'partial', value: 96.15 },
+            avg_latency_ms: { state: 'no_samples', value: null },
+            endpoint_count: { state: 'ok', value: 1 },
+            open_breaker_count: { state: 'ok', value: 0 },
+        },
+    ])
+    const app = renderer.createApp({
+        setup() {
+            return () =>
+                Vue.h(OverviewSlide, {
+                    trends: { times: [], series: [] },
+                    monitoring: { providers: { state: 'partial' } },
+                    metrics: {},
+                    providerRanking: ranking.value,
+                })
+        },
+    })
+    const instance = app.mount({})
+    t.after(() => app.unmount())
+    const child = app._instance.subTree.component.setupState
+    assert.equal(child.providerCallsRetentionLimited, true)
+    assert.equal(child.providerCards[0].callsDisplay, '26')
+    assert.ok(child.providerCards[0].callsHint.includes('t:pages.monitoring.measurement.reason.outside_retention'))
+
+    ranking.value = [
+        {
+            ...ranking.value[0],
+            calls: {
+                state: 'ok',
+                source: 'redis',
+                scope: 'upstream_call',
+                value: { total: 446, success: 445, failure: 1 },
+            },
+        },
+    ]
+    await Vue.nextTick()
+    assert.equal(child.providerCallsRetentionLimited, false)
+    assert.equal(child.providerCards[0].callsDisplay, '446')
+})

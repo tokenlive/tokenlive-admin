@@ -445,3 +445,58 @@ func TestProviderHealthDoesNotCacheFailedMeasurements(t *testing.T) {
 	require.NotNil(t, recovered.TotalCost.Value)
 	require.Equal(t, 0.0, *recovered.TotalCost.Value)
 }
+
+func TestProviderHealthTodayReadsDailyRedisCountersBeyondTwoHourWindow(t *testing.T) {
+	localNow := time.Now().In(time.Local)
+	// Pin observation after 03:00 local time so "today" exceeds the 2h minute-key floor.
+	todayMidnight := time.Date(localNow.Year(), localNow.Month(), localNow.Day(), 0, 0, 0, 0, time.Local)
+	now := todayMidnight.Add(5*time.Hour + 30*time.Second)
+
+	r, _ := memoryReader(t, now, now.Add(-8*24*time.Hour))
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	t.Cleanup(func() { require.NoError(t, sqlDB.Close()) })
+	require.NoError(t, db.AutoMigrate(&rschema.Provider{}, &rschema.Endpoint{}))
+	require.NoError(t, db.Create(&[]rschema.Provider{
+		{ID: "a", Code: "prov-a", Name: "Provider A", Protocol: "openai", Enabled: 1},
+		{ID: "b", Code: "prov-b", Name: "Provider B", Protocol: "openai", Enabled: 1},
+	}).Error)
+	r.db = db
+
+	dateStr := now.Format("2006-01-02")
+	recentMin := now.Add(-time.Minute).Unix() / 60
+	h := &healthRedisHook{values: map[string]interface{}{
+		gatewaycontract.Keys.Status.Provider("prov-a", recentMin, gatewaycontract.MetricSuccess):      "26",
+		gatewaycontract.Keys.Status.DailyProvider("prov-a", dateStr, gatewaycontract.MetricSuccess): "445",
+		gatewaycontract.Keys.Status.DailyProvider("prov-a", dateStr, gatewaycontract.MetricFailure): "1",
+		// prov-b only has 2h minute samples (rollout transition case: daily < minute).
+		gatewaycontract.Keys.Status.Provider("prov-b", recentMin, gatewaycontract.MetricSuccess):      "10",
+		gatewaycontract.Keys.Status.DailyProvider("prov-b", dateStr, gatewaycontract.MetricSuccess): "2",
+	}}
+	attachHealthRedis(t, r, h)
+
+	snap, err := r.Read(context.Background(), Query{
+		Timezone:  time.Local.String(),
+		Providers: &ProviderQuery{WindowQuery: WindowQuery{Range: "today"}},
+	})
+	require.NoError(t, err)
+	require.NotNil(t, snap.Providers)
+	require.NotNil(t, snap.Providers.Data)
+	require.Len(t, *snap.Providers.Data, 2)
+
+	gotA := (*snap.Providers.Data)[0]
+	require.Equal(t, "prov-a", gotA.ProviderCode)
+	require.Equal(t, "ok", gotA.Calls.State)
+	require.Equal(t, &ProviderCalls{Total: 446, Success: 445, Failure: 1}, gotA.Calls.Value)
+	require.NotNil(t, gotA.SuccessRate.Value)
+	require.InDelta(t, 445.0/446.0*100, *gotA.SuccessRate.Value, 1e-6)
+
+	gotB := (*snap.Providers.Data)[1]
+	require.Equal(t, "prov-b", gotB.ProviderCode)
+	require.Equal(t, "partial", gotB.Calls.State)
+	require.Equal(t, "outside_retention", gotB.Calls.Reason)
+	require.Equal(t, &ProviderCalls{Total: 10, Success: 10}, gotB.Calls.Value)
+}

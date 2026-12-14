@@ -42,10 +42,104 @@ type providerCallSeries struct {
 	Minutes []ProviderCalls
 }
 
+func (a *Reader) mgetChunked(ctx context.Context, keys []string) ([]interface{}, error) {
+	values := make([]interface{}, 0, len(keys))
+	for offset := 0; offset < len(keys); offset += 500 {
+		batch, err := a.redis.MGet(ctx, keys[offset:min(offset+500, len(keys))]...).Result()
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, batch...)
+	}
+	return values, nil
+}
+
 func (a *Reader) readProviderCalls(ctx context.Context, items []ProviderHealth, keys [][]string, p windowPlan) {
 	for i, row := range a.providerCallsSeries(ctx, items, keys, p) {
 		items[i].Calls = row.Metric
 		items[i].SuccessRate = providerRate(row.Metric)
+	}
+	a.applyDailyProviderCalls(ctx, items, keys, p)
+}
+
+func isLiveLocalToday(p windowPlan) bool {
+	localObserved := p.Observed.In(time.Local)
+	localMidnight := time.Date(localObserved.Year(), localObserved.Month(), localObserved.Day(), 0, 0, 0, 0, time.Local)
+	minuteFloor := p.Observed.Add(-providerRedisMaxMinutes * time.Minute).Truncate(time.Minute).Add(time.Minute)
+	return p.Start.Equal(localMidnight) && !p.Cutoff.Truncate(time.Minute).Before(p.Observed.Truncate(time.Minute)) && minuteFloor.After(p.Start)
+}
+
+// applyDailyProviderCalls upgrades live "today" provider totals using the 48h
+// daily Redis counters when the 2h minute-key window does not reach midnight.
+func (a *Reader) applyDailyProviderCalls(ctx context.Context, items []ProviderHealth, keys [][]string, p windowPlan) {
+	if a.redis == nil || len(items) == 0 || !isLiveLocalToday(p) {
+		return
+	}
+	dateStr := p.Observed.In(time.Local).Format("2006-01-02")
+	queryKeys := make([]string, 0, len(items)*2)
+	for _, candidates := range keys {
+		for _, key := range candidates {
+			queryKeys = append(queryKeys,
+				gatewaycontract.Keys.Status.DailyProvider(key, dateStr, gatewaycontract.MetricSuccess),
+				gatewaycontract.Keys.Status.DailyProvider(key, dateStr, gatewaycontract.MetricFailure),
+			)
+		}
+	}
+	if len(queryKeys) == 0 {
+		return
+	}
+	values, err := a.mgetChunked(ctx, queryKeys)
+	if err != nil || len(values) != len(queryKeys) {
+		return
+	}
+	fullDay := Coverage{Start: &p.Start, End: &p.End}
+	index := 0
+	for i := range items {
+		selectedKey := ""
+		var selectedCalls ProviderCalls
+		found, valid := false, true
+		for _, key := range keys[i] {
+			rawSuccess, rawFailure := values[index], values[index+1]
+			index += 2
+			if found || (rawSuccess == nil && rawFailure == nil) {
+				continue
+			}
+			found = true
+			selectedKey = key
+			if rawSuccess != nil {
+				count, e := strconv.ParseInt(fmt.Sprint(rawSuccess), 10, 64)
+				if e != nil || count < 0 {
+					valid = false
+				} else {
+					selectedCalls.Success = count
+				}
+			}
+			if rawFailure != nil {
+				count, e := strconv.ParseInt(fmt.Sprint(rawFailure), 10, 64)
+				if e != nil || count < 0 {
+					valid = false
+				} else {
+					selectedCalls.Failure = count
+				}
+			}
+			selectedCalls.Total = selectedCalls.Success + selectedCalls.Failure
+		}
+		if !found {
+			continue
+		}
+		calls := observation[ProviderCalls](p, "redis", "upstream_call", fullDay, providerIdentity(items[i], selectedKey))
+		if !valid {
+			items[i].Calls = missingObservation(calls, "error", "invalid_source_value")
+			items[i].SuccessRate = providerRate(items[i].Calls)
+			continue
+		}
+		if prev := items[i].Calls.Value; prev != nil && selectedCalls.Total < prev.Total {
+			// Preserve higher 2h minute-window count during gateway rollout transition.
+			continue
+		}
+		calls.Value = &selectedCalls
+		items[i].Calls = calls
+		items[i].SuccessRate = providerRate(calls)
 	}
 }
 
@@ -64,16 +158,7 @@ func (a *Reader) providerCallsSeries(ctx context.Context, items []ProviderHealth
 				}
 			}
 		}
-		values := []interface{}{}
-		var err error
-		for offset := 0; offset < len(queryKeys); offset += 500 {
-			var batch []interface{}
-			batch, err = a.redis.MGet(ctx, queryKeys[offset:min(offset+500, len(queryKeys))]...).Result()
-			if err != nil {
-				break
-			}
-			values = append(values, batch...)
-		}
+		values, err := a.mgetChunked(ctx, queryKeys)
 		if err == nil && len(values) == len(queryKeys) {
 			index := 0
 			for i := range items {

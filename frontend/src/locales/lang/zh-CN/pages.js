@@ -1881,6 +1881,7 @@ export default {
     'pages.screen.col.latencyP95': '延迟 / P95',
     'pages.screen.col.ttftP95': 'TTFT / P95',
     'pages.screen.label.calls': '调用数',
+    'pages.screen.label.recent2hOnly': '近 2 小时样本',
     'pages.screen.label.breaker': '熔断',
     'pages.screen.label.failover': '容错切换',
     'pages.screen.label.latestCount': '最近 {count} 条',

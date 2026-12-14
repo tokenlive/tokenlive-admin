@@ -128,6 +128,10 @@ func (statusKeys) Provider(provider string, minute int64, metric string) string 
 	return "aigw:status:provider:" + provider + ":" + strconv.FormatInt(minute, 10) + ":" + metric
 }
 
+func (statusKeys) DailyProvider(provider, date, metric string) string {
+	return "aigw:status:daily:provider:" + provider + ":" + date + ":" + metric
+}
+
 func (statusKeys) Daily(metric, date string) string {
 	return "aigw:status:daily:" + metric + ":" + date
 }
