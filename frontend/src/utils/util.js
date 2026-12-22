@@ -330,7 +330,7 @@ export const myTrim = (str, char, type = 'right') => {
 }
 
 /**
- * 格式化 Token 数（单位：千Token，整数不留小数，有小数最多留3位且不显示末尾的0）
+ * 格式化 Token 数（单位：Token，不带小数，千分位逗号）
  * @param {number|string} val
  * @returns {string}
  */
@@ -338,9 +338,5 @@ export const formatTokens = (val) => {
     if (val === null || val === undefined || val === '') return '-'
     const num = Number(val)
     if (isNaN(num)) return '-'
-    const kVal = num / 1000
-    return kVal.toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 3,
-    })
+    return num.toLocaleString('en-US', { maximumFractionDigits: 0 })
 }
