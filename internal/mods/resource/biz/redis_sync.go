@@ -106,10 +106,10 @@ func (s *ConfigRedisSync) SyncModelByCode(ctx context.Context, modelCode string)
 
 		redisKey := gatewaycontract.Keys.Config.Endpoints(modelCode)
 
-		// 2. If no active endpoints exist, remove the key and its Hash version
-		// 注意：不调用 incrementVersion，避免重新创建已删除的 version 记录
+		// 2. If no active endpoints exist, keep the model registered with an empty list
+		// so Gateway distinguishes enabled endpoint-free models (503) from unknown models (400).
 		if len(endpoints) == 0 {
-			return s.deleteRouting(ctx, modelCode)
+			return s.publishRouting(ctx, modelCode, redisKey, gatewaycontract.Keys.Config.SmartRouting(modelCode), []byte("[]"))
 		}
 
 		dialects, err := enabledModelDialects(util.GetDB(ctx, s.ModelDAL.DB), []string{model.ID})
@@ -118,7 +118,7 @@ func (s *ConfigRedisSync) SyncModelByCode(ctx context.Context, modelCode string)
 		}
 
 		// 3. Map to ResolvedEndpoint structures applying inheritance rules
-		var resolvedList []ResolvedEndpoint
+		resolvedList := make([]ResolvedEndpoint, 0, len(endpoints))
 		for _, ep := range endpoints {
 			if ep.Model == nil || ep.Provider == nil {
 				continue

@@ -313,6 +313,43 @@ func (s *GatewaySync) buildGatewayConfig(ctx context.Context, modelCode string) 
 		modelsMap[mCode] = mCfg
 	}
 
+	normalModelQuery := db.Table(modelTable).
+		Where("enabled = 1").
+		Where("deleted = '0'").
+		Where("(model_type IS NULL OR model_type = '' OR model_type != ?)", schema.ModelTypeSmart)
+	if modelCode != "" {
+		normalModelQuery = normalModelQuery.Where("model_code IN ?", modelCodes)
+	}
+	var enabledNormalModels []schema.Model
+	if err := normalModelQuery.Find(&enabledNormalModels).Error; err != nil {
+		return nil, fmt.Errorf("query enabled models: %w", err)
+	}
+	for _, m := range enabledNormalModels {
+		if _, exists := modelsMap[m.ModelCode]; exists {
+			continue
+		}
+		var apis []string
+		if m.RequestTypes != "" {
+			_ = json.Unmarshal([]byte(m.RequestTypes), &apis)
+		}
+		apis = normalizeRequestTypesForProtocol("", apis)
+		if len(apis) == 0 {
+			apis = []string{"chat_completion"}
+		}
+		var abilities []string
+		if m.Abilities != "" {
+			_ = json.Unmarshal([]byte(m.Abilities), &abilities)
+		}
+		modelsMap[m.ModelCode] = ModelConfig{
+			ContextLength:   int64(m.ContextLength),
+			MaxOutputTokens: int64(m.MaxOutputTokens),
+			Abilities:       abilities,
+			ModelType:       schema.ModelTypeNormal,
+			RequestTypes:    apis,
+			Endpoints:       []EndpointConfig{},
+		}
+	}
+
 	var dbAliases []schema.ModelAlias
 	aliasTable := config.C.FormatTableName("model_alias")
 	aliasQuery := db.Table(aliasTable).
