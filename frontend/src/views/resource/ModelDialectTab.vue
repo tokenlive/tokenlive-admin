@@ -151,18 +151,14 @@
                     </a-form-item>
 
                     <a-form-item
+                        v-if="promptForm.mode !== 'strip'"
                         :label="$t('pages.model.dialect.preset')"
                         :extra="presets.length ? undefined : $t('pages.model.dialect.presetEmptyHint')">
-                        <a-input
-                            v-if="presets.length"
-                            v-model:value="presetFilter"
-                            class="preset-filter"
-                            allow-clear
-                            :placeholder="$t('pages.model.dialect.presetSearchPlaceholder')"
-                            :disabled="busy" />
                         <a-select
                             :value="promptForm.preset_id || undefined"
                             allow-clear
+                            show-search
+                            :filter-option="filterPresetOption"
                             :options="groupedPresetOptions"
                             :placeholder="$t('pages.model.dialect.presetPlaceholder')"
                             :disabled="busy || !presets.length"
@@ -253,7 +249,6 @@ const selectedImplementation = ref()
 const formEnabled = ref(true)
 const presets = ref([])
 const presetsLoaded = ref(false)
-const presetFilter = ref('')
 const promptForm = reactive({
     mode: 'append',
     system_prompt: '',
@@ -298,7 +293,7 @@ const availableImplementations = computed(() => {
 const columns = computed(() => [
     { title: t('pages.model.dialect.implementation'), key: 'implementation' },
     { title: t('pages.model.dialect.summary'), key: 'summary', width: 220 },
-    { title: t('pages.model.dialect.protocol'), key: 'protocol', width: 240 },
+    { title: t('pages.model.dialect.protocol'), key: 'protocol', width: 180 },
     { title: t('pages.model.form.enabled'), key: 'enabled', width: 100 },
     { title: t('button.action'), key: 'action', width: 140 },
 ])
@@ -315,19 +310,44 @@ const canSubmit = computed(() => {
     if (!selectedImplementation.value) return false
     return !missingPromptContent.value
 })
+const presetSearchIndex = computed(() => {
+    const index = new Map()
+    for (const preset of presets.value) {
+        if (!preset || typeof preset.id !== 'string' || typeof preset.text !== 'string') continue
+        const groupName = typeof preset.group === 'string' && preset.group.trim() ? preset.group.trim() : 'Other'
+        const name = typeof preset.name === 'string' ? preset.name : preset.id
+        index.set(preset.id, `${groupName} ${name} ${preset.id}`.toLowerCase())
+    }
+    return index
+})
 const groupedPresetOptions = computed(() => {
-    const q = presetFilter.value.trim().toLowerCase()
     const groups = new Map()
     for (const preset of presets.value) {
         if (!preset || typeof preset.id !== 'string' || typeof preset.text !== 'string') continue
         const groupName = typeof preset.group === 'string' && preset.group.trim() ? preset.group.trim() : 'Other'
         const name = typeof preset.name === 'string' ? preset.name : preset.id
-        if (q && !`${groupName} ${name} ${preset.id}`.toLowerCase().includes(q)) continue
         if (!groups.has(groupName)) groups.set(groupName, [])
         groups.get(groupName).push({ value: preset.id, label: name })
     }
     return Array.from(groups.entries()).map(([label, options]) => ({ label, options }))
 })
+
+function filterPresetOption(input, option) {
+    const tokens = String(input || '')
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean)
+    if (!tokens.length) return true
+    if (Array.isArray(option?.options)) {
+        const groupLabel = String(option.label || '').toLowerCase()
+        return tokens.every((token) => groupLabel.includes(token))
+    }
+    const haystack =
+        presetSearchIndex.value.get(option?.value) ||
+        `${String(option?.label || '')} ${String(option?.value || '')}`.toLowerCase()
+    return tokens.every((token) => haystack.includes(token))
+}
 
 function isConfigurable(implementation) {
     return implementation === PROMPT_OVERRIDE
@@ -370,14 +390,13 @@ function resetPromptForm(cfg) {
     promptForm.preset_id = next.preset_id
     promptForm.strip_tags = [...next.strip_tags]
     promptForm.preserve_cache_control = next.preserve_cache_control
-    presetFilter.value = ''
 }
 
 function buildPromptPayload() {
     return {
         mode: promptForm.mode,
         system_prompt: promptForm.mode === 'strip' ? '' : promptForm.system_prompt,
-        preset_id: promptForm.preset_id || '',
+        preset_id: promptForm.mode === 'strip' ? '' : promptForm.preset_id || '',
         strip_tags: promptForm.strip_tags.map((item) => String(item).trim()).filter(Boolean),
         preserve_cache_control: promptForm.preserve_cache_control,
     }
@@ -520,9 +539,5 @@ onMounted(load)
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-}
-
-.preset-filter {
-    margin-bottom: 8px;
 }
 </style>
