@@ -141,9 +141,15 @@
                 </a-form-item>
 
                 <template v-if="selectedImplementation === PROMPT_OVERRIDE">
-                    <a-form-item
-                        :label="$t('pages.model.dialect.mode')"
-                        :extra="$t('pages.model.dialect.modeHint')">
+                    <a-form-item>
+                        <template #label>
+                            <span class="dialect-field-label">
+                                {{ $t('pages.model.dialect.mode') }}
+                                <a-tooltip :title="$t('pages.model.dialect.modeHint')">
+                                    <question-circle-outlined class="dialect-help-icon" />
+                                </a-tooltip>
+                            </span>
+                        </template>
                         <a-select
                             v-model:value="promptForm.mode"
                             :options="modeOptions"
@@ -176,9 +182,15 @@
                             :disabled="busy" />
                     </a-form-item>
 
-                    <a-form-item
-                        :label="$t('pages.model.dialect.stripTags')"
-                        :extra="$t('pages.model.dialect.stripTagsHint')">
+                    <a-form-item>
+                        <template #label>
+                            <span class="dialect-field-label">
+                                {{ $t('pages.model.dialect.stripTags') }}
+                                <a-tooltip :title="$t('pages.model.dialect.stripTagsHint')">
+                                    <question-circle-outlined class="dialect-help-icon" />
+                                </a-tooltip>
+                            </span>
+                        </template>
                         <a-select
                             v-model:value="promptForm.strip_tags"
                             mode="tags"
@@ -187,9 +199,15 @@
                             :disabled="busy" />
                     </a-form-item>
 
-                    <a-form-item
-                        :label="$t('pages.model.dialect.preserveCacheControl')"
-                        :extra="$t('pages.model.dialect.preserveCacheControlHint')">
+                    <a-form-item>
+                        <template #label>
+                            <span class="dialect-field-label">
+                                {{ $t('pages.model.dialect.preserveCacheControl') }}
+                                <a-tooltip :title="$t('pages.model.dialect.preserveCacheControlHint')">
+                                    <question-circle-outlined class="dialect-help-icon" />
+                                </a-tooltip>
+                            </span>
+                        </template>
                         <a-switch
                             v-model:checked="promptForm.preserve_cache_control"
                             :disabled="busy" />
@@ -225,6 +243,7 @@ import {
     LoadingOutlined,
     PlusOutlined,
     PoweroffOutlined,
+    QuestionCircleOutlined,
     ReloadOutlined,
 } from '@ant-design/icons-vue'
 import { Modal } from 'ant-design-vue'
@@ -539,5 +558,17 @@ onMounted(load)
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
+}
+
+.dialect-field-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dialect-help-icon {
+    color: var(--color-text-secondary);
+    cursor: help;
+    font-size: 13px;
 }
 </style>

@@ -15,12 +15,15 @@ const TEST_PRESETS = [
     { id: 's001', group: 'SANDBOX', name: 'Minimal Runner', text: 'Sandbox system prompt' },
 ]
 
+globalThis.__iconH = h
+
 const iconNames = [
     'DeleteOutlined',
     'EditOutlined',
     'LoadingOutlined',
     'PlusOutlined',
     'PoweroffOutlined',
+    'QuestionCircleOutlined',
     'ReloadOutlined',
 ]
 
@@ -33,7 +36,12 @@ const stubs = {
         export const toggleDialectEnabled = (...args) => globalThis.__dialectApi.toggleDialectEnabled(...args)
     `),
     '@ant-design/icons-vue': moduleURL(
-        iconNames.map((name) => `export const ${name} = { name: '${name}', render: () => null }`).join('\n')
+        iconNames
+            .map(
+                (name) =>
+                    `export const ${name} = { name: '${name}', render: () => globalThis.__iconH('i', { 'data-icon': '${name}' }) }`
+            )
+            .join('\n')
     ),
     'ant-design-vue': moduleURL(`
         export const Modal = {
@@ -123,6 +131,12 @@ function findAll(node, predicate, out = []) {
     return out
 }
 
+function collectText(node) {
+    if (!node) return ''
+    if (typeof node.text === 'string') return node.text
+    return (node.children || []).map(collectText).join('')
+}
+
 function filterGroupedLikeAntd(options, searchValue, filterOption) {
     if (!searchValue) return options
     const result = []
@@ -163,7 +177,12 @@ async function mountTab() {
         app.component(tag, {
             inheritAttrs: false,
             setup(_, { attrs, slots }) {
-                return () => h(tag, attrs, [slots.default?.(), slots.icon?.()])
+                return () =>
+                    h(tag, attrs, [
+                        slots.label ? h('template-label', {}, slots.label()) : null,
+                        slots.default?.(),
+                        slots.icon?.(),
+                    ])
             },
         })
     }
@@ -177,7 +196,13 @@ async function mountTab() {
     await flush()
 
     const findModal = () => findAll(root, (n) => n.tag === 'a-modal')[0]
-    const findFormItem = (label) => findAll(findModal(), (n) => n.tag === 'a-form-item' && n.props.label === label)[0]
+    const findFormItem = (label) =>
+        findAll(findModal(), (n) => {
+            if (n.tag !== 'a-form-item') return false
+            if (n.props.label === label) return true
+            const labelSlot = findAll(n, (child) => child.tag === 'template-label')[0]
+            return labelSlot ? collectText(labelSlot).trim() === label : false
+        })[0]
 
     const implSelect = findAll(findFormItem(zh['pages.model.dialect.implementation']), (n) => n.tag === 'a-select')[0]
     implSelect.props['onUpdate:value']('prompt_override')
@@ -279,6 +304,46 @@ test('selecting a preset populates system prompt and strip mode hides and clears
             strip_tags: [],
             preserve_cache_control: true,
         })
+    } finally {
+        app.unmount()
+    }
+})
+
+test('mode, stripTags, and preserveCacheControl hints render in label tooltips without extra text', async () => {
+    const { app, findFormItem } = await mountTab()
+    try {
+        const expected = [
+            {
+                label: zh['pages.model.dialect.mode'],
+                hint: zh['pages.model.dialect.modeHint'],
+            },
+            {
+                label: zh['pages.model.dialect.stripTags'],
+                hint: zh['pages.model.dialect.stripTagsHint'],
+            },
+            {
+                label: zh['pages.model.dialect.preserveCacheControl'],
+                hint: zh['pages.model.dialect.preserveCacheControlHint'],
+            },
+        ]
+
+        for (const { label, hint } of expected) {
+            const item = findFormItem(label)
+            assert.ok(item, `form item for "${label}" should render`)
+            assert.equal(item.props.extra, undefined, `form item "${label}" should not render extra text`)
+            assert.equal(
+                item.props.label,
+                undefined,
+                `form item "${label}" should omit label prop so #label slot renders`
+            )
+            const labelSlot = findAll(item, (n) => n.tag === 'template-label')[0]
+            assert.ok(labelSlot, `form item "${label}" should use #label slot`)
+            const tooltip = findAll(labelSlot, (n) => n.tag === 'a-tooltip')[0]
+            assert.ok(tooltip, `form item "${label}" should include a-tooltip`)
+            assert.equal(tooltip.props.title, hint)
+            const icon = findAll(tooltip, (n) => n.props?.['data-icon'] === 'QuestionCircleOutlined')[0]
+            assert.ok(icon, `form item "${label}" tooltip should wrap QuestionCircleOutlined`)
+        }
     } finally {
         app.unmount()
     }
