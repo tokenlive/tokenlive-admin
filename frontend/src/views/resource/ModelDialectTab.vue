@@ -172,9 +172,7 @@
                     <a-form-item
                         v-if="promptForm.mode !== 'strip'"
                         :label="$t('pages.model.dialect.systemPrompt')"
-                        :extra="
-                            $t('pages.model.dialect.promptChars', { count: promptForm.system_prompt.length })
-                        ">
+                        :extra="$t('pages.model.dialect.promptChars', { count: promptForm.system_prompt.length })">
                         <a-textarea
                             v-model:value="promptForm.system_prompt"
                             :rows="8"
@@ -358,8 +356,7 @@ function parseConfig(raw) {
             strip_tags: Array.isArray(obj.strip_tags)
                 ? obj.strip_tags.filter((item) => typeof item === 'string' && item.trim())
                 : [],
-            preserve_cache_control:
-                typeof obj.preserve_cache_control === 'boolean' ? obj.preserve_cache_control : true,
+            preserve_cache_control: typeof obj.preserve_cache_control === 'boolean' ? obj.preserve_cache_control : true,
         }
     } catch {
         return fallback
