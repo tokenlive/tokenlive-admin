@@ -109,5 +109,6 @@ export const delTagging = (id) => request.basic.delete(`/api/v1/policy/policy-ta
 const dialectPath = '/api/v1/policy/policy-dialects'
 export const getDialectList = (params) => request.basic.get(dialectPath, params)
 export const createDialect = (params) => request.basic.post(dialectPath, params)
+export const updateDialect = (id, params) => request.basic.put(`${dialectPath}/${id}`, params)
 export const toggleDialectEnabled = (id, params) => request.basic.put(`${dialectPath}/${id}/enabled`, params)
 export const delDialect = (id) => request.basic.delete(`${dialectPath}/${id}`)

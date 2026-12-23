@@ -41,6 +41,7 @@ func TestPolicyDialectMigrationPreservesExistingRecords(t *testing.T) {
 	require.True(t, db.Migrator().HasIndex(&schema.PolicyDialect{}, "idx_policy_dialect_model"))
 	require.True(t, db.Migrator().HasIndex(&schema.PolicyDialect{}, "idx_policy_dialect_scope"))
 	require.True(t, db.Migrator().HasIndex(&schema.PolicyDialect{}, "uniq_policy_dialect_model_impl_deleted"))
+	require.True(t, db.Migrator().HasColumn(&schema.PolicyDialect{}, "config"))
 
 	var items []schema.PolicyDialect
 	require.NoError(t, db.Unscoped().Order("id").Find(&items).Error)
@@ -52,6 +53,7 @@ func TestPolicyDialectMigrationPreservesExistingRecords(t *testing.T) {
 		require.Empty(t, item.ScopeCode)
 		require.Equal(t, int64(1), item.Version)
 		require.True(t, updatedAt.Equal(item.UpdatedAt))
+		require.Nil(t, item.Config)
 		require.Nil(t, item.Description)
 	}
 	require.True(t, updatedAt.Equal(items[0].CreatedAt))

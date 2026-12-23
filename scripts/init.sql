@@ -285,6 +285,7 @@ CREATE TABLE IF NOT EXISTS `policy_dialect`
     `scope_code`     VARCHAR(128) NOT NULL DEFAULT '' COMMENT '作用域编码，global 作用域为空',
     `name`           VARCHAR(128) NOT NULL DEFAULT '' COMMENT '策略名称，创建时使用适配实现ID',
     `implementation` VARCHAR(64)  NOT NULL COMMENT '内置方言适配实现ID',
+    `config`         JSON                  DEFAULT NULL COMMENT '方言适配参数配置(JSON)',
     `version`        BIGINT       NOT NULL DEFAULT 1 COMMENT '配置版本号',
     `enabled`        INT          NOT NULL DEFAULT 0 COMMENT '启用状态: 0-未启用，1-启用',
     `description`    VARCHAR(255)          DEFAULT NULL COMMENT '备注描述',

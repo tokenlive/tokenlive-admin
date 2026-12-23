@@ -77,7 +77,8 @@ type ProviderConfig struct {
 }
 
 type EndpointConfig struct {
-	DialectImplementations []string `json:"dialect_implementations,omitempty"`
+	DialectImplementations []string                   `json:"dialect_implementations,omitempty"`
+	DialectConfigs         map[string]json.RawMessage `json:"dialect_configs,omitempty"`
 
 	ContextLength   int64             `json:"context_length,omitempty"`
 	MaxOutputTokens int64             `json:"max_output_tokens,omitempty"`
@@ -281,7 +282,8 @@ func (s *GatewaySync) buildGatewayConfig(ctx context.Context, modelCode string) 
 
 		contextLength, maxOutputTokens, abilities := endpointCapabilities(&ep)
 		epCfg := EndpointConfig{
-			DialectImplementations: dialects[ep.ModelID],
+			DialectImplementations: dialects[ep.ModelID].Implementations,
+			DialectConfigs:         dialects[ep.ModelID].Configs,
 
 			ContextLength: contextLength, MaxOutputTokens: maxOutputTokens, Abilities: abilities,
 			ID:        ep.ID,

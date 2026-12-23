@@ -228,7 +228,8 @@ func (s *ConfigRedisSync) SyncModelByCode(ctx context.Context, modelCode string)
 
 			for _, apiKey := range apiKeys {
 				resolvedList = append(resolvedList, ResolvedEndpoint{
-					DialectImplementations: dialects[model.ID],
+					DialectImplementations: dialects[model.ID].Implementations,
+					DialectConfigs:         dialects[model.ID].Configs,
 
 					ID:                 ep.ID,
 					Code:               ep.Code,

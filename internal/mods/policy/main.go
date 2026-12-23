@@ -56,6 +56,7 @@ func (a *Policy) RegisterV1Routers(ctx context.Context, v1 *gin.RouterGroup) err
 	dialects := v1.Group("policy-dialects")
 	dialects.GET("", a.PolicyDialectAPI.Query)
 	dialects.POST("", a.PolicyDialectAPI.Create)
+	dialects.PUT(":id", a.PolicyDialectAPI.Update)
 	dialects.PUT(":id/enabled", a.PolicyDialectAPI.UpdateEnabled)
 	dialects.DELETE(":id", a.PolicyDialectAPI.Delete)
 	policyLoadbalance := v1.Group("policy-loadbalances")

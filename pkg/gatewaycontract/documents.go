@@ -1,12 +1,17 @@
 package gatewaycontract
 
-import "github.com/tokenlive/tokenlive-admin/pkg/compositerouting"
+import (
+	"encoding/json"
+
+	"github.com/tokenlive/tokenlive-admin/pkg/compositerouting"
+)
 
 // ResolvedEndpoint is the Redis routing document for one upstream credential of
 // a normal model. Gateway's twin type also accepts auth_type and endpoint_id
 // aliases; Admin does not emit either.
 type ResolvedEndpoint struct {
-	DialectImplementations []string `json:"dialect_implementations,omitempty"`
+	DialectImplementations []string                   `json:"dialect_implementations,omitempty"`
+	DialectConfigs         map[string]json.RawMessage `json:"dialect_configs,omitempty"`
 
 	ID                 string            `json:"id,omitempty"`
 	Code               string            `json:"code,omitempty"`

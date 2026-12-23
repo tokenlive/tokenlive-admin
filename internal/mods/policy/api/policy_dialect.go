@@ -55,6 +55,27 @@ func (a *PolicyDialect) Create(c *gin.Context) {
 
 // @Tags PolicyDialectAPI
 // @Security ApiKeyAuth
+// @Summary Update a dialect adaptation configuration
+// @Param id path string true "Policy ID"
+// @Param body body schema.PolicyDialectUpdateForm true "Request body"
+// @Success 200 {object} util.ResponseResult{data=biz.PolicyDialectCreateResult}
+// @Router /api/v1/policy/policy-dialects/{id} [put]
+func (a *PolicyDialect) Update(c *gin.Context) {
+	var form schema.PolicyDialectUpdateForm
+	if err := util.ParseJSON(c, &form); err != nil {
+		util.ResError(c, err)
+		return
+	}
+	result, err := a.PolicyDialectBIZ.Update(c.Request.Context(), c.Param("id"), form)
+	if err != nil {
+		util.ResError(c, err)
+		return
+	}
+	util.ResSuccess(c, result)
+}
+
+// @Tags PolicyDialectAPI
+// @Security ApiKeyAuth
 // @Summary Enable or disable a dialect adaptation
 // @Param id path string true "Policy ID"
 // @Param body body schema.PolicyDialectEnabledForm true "Request body"

@@ -2,6 +2,8 @@ package biz
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 
 	policySchema "github.com/tokenlive/tokenlive-admin/internal/mods/policy/schema"
 	"github.com/tokenlive/tokenlive-admin/internal/mods/resource/schema"
@@ -10,13 +12,18 @@ import (
 	"gorm.io/gorm/clause"
 )
 
-func enabledModelDialects(db *gorm.DB, modelIDs []string) (map[string][]string, error) {
-	result := make(map[string][]string)
+type modelDialectSnapshot struct {
+	Implementations []string
+	Configs         map[string]json.RawMessage
+}
+
+func enabledModelDialects(db *gorm.DB, modelIDs []string) (map[string]modelDialectSnapshot, error) {
+	result := make(map[string]modelDialectSnapshot)
 	if len(modelIDs) == 0 {
 		return result, nil
 	}
 	var policies []policySchema.PolicyDialect
-	err := db.Select("model_id, implementation").
+	err := db.Select("model_id, implementation, config").
 		Where("model_id IN ? AND enabled = 1 AND deleted = '0'", modelIDs).
 		Where("scope_type = 'global' AND scope_code = ''").
 		Order("implementation").Find(&policies).Error
@@ -24,7 +31,18 @@ func enabledModelDialects(db *gorm.DB, modelIDs []string) (map[string][]string, 
 		return nil, err
 	}
 	for _, policy := range policies {
-		result[policy.ModelID] = append(result[policy.ModelID], policy.Implementation)
+		snap := result[policy.ModelID]
+		snap.Implementations = append(snap.Implementations, policy.Implementation)
+		if policy.Config != nil {
+			trimmed := strings.TrimSpace(*policy.Config)
+			if trimmed != "" && trimmed != "null" {
+				if snap.Configs == nil {
+					snap.Configs = make(map[string]json.RawMessage)
+				}
+				snap.Configs[policy.Implementation] = json.RawMessage(trimmed)
+			}
+		}
+		result[policy.ModelID] = snap
 	}
 	return result, nil
 }

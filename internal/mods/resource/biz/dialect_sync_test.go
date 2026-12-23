@@ -199,4 +199,71 @@ func TestModelDialectLifecycleAndSnapshots(t *testing.T) {
 	redisServer.SetError("")
 	require.NoError(t, models.Sync(ctx, "a"))
 	assertPublication([]string{gemini}, 2)
+
+	// Parameterized prompt_override dialect lifecycle.
+	promptImpl := policySchema.DialectPromptOverride
+	request(ctx, http.MethodPost, "", `{"model_id":"a","implementation":"`+promptImpl+`","enabled":1,"config":{"mode":"append"}}`, http.StatusBadRequest)
+	request(ctx, http.MethodPost, "", `{"model_id":"a","implementation":"`+promptImpl+`","enabled":0,"config":{"mode":"invalid"}}`, http.StatusBadRequest)
+	request(ctx, http.MethodPost, "", `{"model_id":"a","implementation":"`+promptImpl+`","enabled":0,"config":{"mode":"append","strip_tags":["bad tag!"]}}`, http.StatusBadRequest)
+	request(ctx, http.MethodPost, "", `{"model_id":"a","implementation":"`+store+`","config":{"mode":"append"}}`, http.StatusBadRequest)
+
+	data = request(ctx, http.MethodPost, "", `{"model_id":"a","implementation":"`+promptImpl+`","enabled":0,"config":{"mode":"append","system_prompt":""}}`, http.StatusOK)
+	var draftPrompt policySchema.PolicyDialect
+	require.NoError(t, json.Unmarshal(data, &draftPrompt))
+	require.Zero(t, draftPrompt.Enabled)
+	require.NotNil(t, draftPrompt.Config)
+	// Enabling an empty non-strip prompt_override must be rejected.
+	request(ctx, http.MethodPut, "/"+draftPrompt.ID+"/enabled", `{"enabled":1}`, http.StatusBadRequest)
+
+	updateBody := `{"enabled":1,"config":{"mode":"append","system_prompt":"Follow house style.","strip_tags":["custom_meta","custom_meta"],"preserve_cache_control":true}}`
+	data = request(ctx, http.MethodPut, "/"+draftPrompt.ID, updateBody, http.StatusOK)
+	var updatedPrompt policyBiz.PolicyDialectCreateResult
+	require.NoError(t, json.Unmarshal(data, &updatedPrompt))
+	require.Equal(t, 1, updatedPrompt.Enabled)
+	require.Equal(t, int64(2), updatedPrompt.Version)
+	require.NotNil(t, updatedPrompt.ModelMutationResult)
+	require.Equal(t, "synced", updatedPrompt.SyncStatus)
+
+	assertPromptSnapshot := func(wantMode, wantPrompt string, wantTags []string) {
+		t.Helper()
+		raw, err := redisServer.Get(redisKey)
+		require.NoError(t, err)
+		var endpoints []ResolvedEndpoint
+		require.NoError(t, json.Unmarshal([]byte(raw), &endpoints))
+		require.Len(t, endpoints, 2)
+		for _, ep := range endpoints {
+			require.Contains(t, ep.DialectImplementations, promptImpl)
+			var cfg policySchema.PromptOverrideConfig
+			require.NoError(t, json.Unmarshal(ep.DialectConfigs[promptImpl], &cfg))
+			require.Equal(t, wantMode, cfg.Mode)
+			require.Equal(t, wantPrompt, cfg.SystemPrompt)
+			require.Equal(t, wantTags, cfg.StripTags)
+		}
+		httpConfig, err := pull.GetGatewayConfig(ctx, "a")
+		require.NoError(t, err)
+		for _, ep := range httpConfig.Models["a"].Endpoints {
+			require.Contains(t, ep.DialectImplementations, promptImpl)
+			var cfg policySchema.PromptOverrideConfig
+			require.NoError(t, json.Unmarshal(ep.DialectConfigs[promptImpl], &cfg))
+			require.Equal(t, wantMode, cfg.Mode)
+			require.Equal(t, wantPrompt, cfg.SystemPrompt)
+			require.Equal(t, wantTags, cfg.StripTags)
+		}
+	}
+	assertPromptSnapshot("append", "Follow house style.", []string{"custom_meta"})
+
+	// Updating an enabled prompt_override increments version and re-publishes.
+	data = request(ctx, http.MethodPut, "/"+draftPrompt.ID, `{"config":{"mode":"replace","system_prompt":"Concise reply.","strip_tags":[],"preserve_cache_control":false}}`, http.StatusOK)
+	require.NoError(t, json.Unmarshal(data, &updatedPrompt))
+	require.Equal(t, int64(3), updatedPrompt.Version)
+	assertPromptSnapshot("replace", "Concise reply.", nil)
+
+	// Disabling and deleting removes both dialect_implementations and dialect_configs entries.
+	request(ctx, http.MethodPut, "/"+draftPrompt.ID+"/enabled", `{"enabled":0}`, http.StatusOK)
+	assertPublication([]string{gemini}, 2)
+	raw, err = redisServer.Get(redisKey)
+	require.NoError(t, err)
+	require.NotContains(t, raw, "dialect_configs")
+	request(ctx, http.MethodDelete, "/"+draftPrompt.ID, "", http.StatusOK)
+	assertPublication([]string{gemini}, 2)
 }
