@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const pages = [
     '../src/views/resource/ModelDetail.vue',
-    '../src/views/resource/model_catalog_detail.vue',
+    '../src/views/resource/ModelCatalogDetail.vue',
     '../src/views/system/tenant/TenantDetail.vue',
 ]
 

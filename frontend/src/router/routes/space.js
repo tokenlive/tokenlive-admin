@@ -35,7 +35,7 @@ export default [
             {
                 path: 'provider',
                 name: 'providerList',
-                component: 'resource/provider.vue',
+                component: 'resource/Provider.vue',
                 meta: {
                     icon: ClusterOutlined,
                     title: '供应商管理',
@@ -47,7 +47,7 @@ export default [
             {
                 path: 'model',
                 name: 'modelList',
-                component: 'resource/model.vue',
+                component: 'resource/Model.vue',
                 meta: {
                     icon: DeploymentUnitOutlined,
                     title: '模型管理',
@@ -93,7 +93,7 @@ export default [
             {
                 path: 'model-catalog',
                 name: 'modelCatalogList',
-                component: 'resource/model_catalog.vue',
+                component: 'resource/ModelCatalog.vue',
                 meta: {
                     icon: AppstoreOutlined,
                     title: '模型目录',
@@ -117,7 +117,7 @@ export default [
             {
                 path: 'model-catalog/:id',
                 name: 'modelCatalogDetail',
-                component: 'resource/model_catalog_detail.vue',
+                component: 'resource/ModelCatalogDetail.vue',
                 meta: {
                     title: '模型目录详情',
                     isMenu: false,

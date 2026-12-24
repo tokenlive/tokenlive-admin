@@ -40,7 +40,7 @@ export default [
             {
                 path: 'audit-log',
                 name: 'auditLog',
-                component: 'ops/audit_log.vue',
+                component: 'ops/AuditLog.vue',
                 meta: {
                     icon: AuditOutlined,
                     title: '审计日志',
@@ -52,7 +52,7 @@ export default [
             {
                 path: 'portal-workspaces',
                 name: 'portalWorkspaceOps',
-                component: 'ops/portal_workspace.vue',
+                component: 'ops/PortalWorkspace.vue',
                 meta: {
                     icon: KeyOutlined,
                     title: 'Portal Workspaces',

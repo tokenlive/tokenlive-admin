@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 
-const source = await readFile(new URL('../src/views/resource/model.vue', import.meta.url), 'utf8')
+const source = await readFile(new URL('../src/views/resource/Model.vue', import.meta.url), 'utf8')
 const requestSource = await readFile(new URL('../src/utils/request.js', import.meta.url), 'utf8')
 const zhLocaleSource = await readFile(new URL('../src/locales/lang/zh-CN/pages.js', import.meta.url), 'utf8')
 const enLocaleSource = await readFile(new URL('../src/locales/lang/en-US/pages.js', import.meta.url), 'utf8')

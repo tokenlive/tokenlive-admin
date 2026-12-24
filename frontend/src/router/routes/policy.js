@@ -24,7 +24,7 @@ export default [
             {
                 path: 'tagging',
                 name: 'taggingList',
-                component: 'policy/tagging.vue',
+                component: 'policy/Tagging.vue',
                 meta: {
                     icon: HighlightOutlined,
                     title: '流量染色策略',
@@ -36,7 +36,7 @@ export default [
             {
                 path: 'limit',
                 name: 'limitList',
-                component: 'policy/limit.vue',
+                component: 'policy/Limit.vue',
                 meta: {
                     icon: DashboardOutlined,
                     title: '限流策略',
@@ -48,7 +48,7 @@ export default [
             {
                 path: 'invocation',
                 name: 'invocationList',
-                component: 'policy/invocation.vue',
+                component: 'policy/Invocation.vue',
                 meta: {
                     icon: SafetyCertificateOutlined,
                     title: '容错降级策略',
@@ -60,7 +60,7 @@ export default [
             {
                 path: 'route',
                 name: 'routeList',
-                component: 'policy/tagRoute.vue',
+                component: 'policy/TagRoute.vue',
                 meta: {
                     icon: BranchesOutlined,
                     title: '标签路由策略',
@@ -72,7 +72,7 @@ export default [
             {
                 path: 'loadbalance',
                 name: 'loadbalanceList',
-                component: 'policy/loadbalance.vue',
+                component: 'policy/Loadbalance.vue',
                 meta: {
                     icon: SlidersOutlined,
                     title: '负载均衡策略',
@@ -84,7 +84,7 @@ export default [
             {
                 path: 'circuit-break',
                 name: 'circuitBreakList',
-                component: 'policy/circuitBreak.vue',
+                component: 'policy/CircuitBreak.vue',
                 meta: {
                     icon: ThunderboltOutlined,
                     title: '熔断隔离策略',

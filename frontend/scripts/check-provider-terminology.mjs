@@ -18,7 +18,7 @@ const [
     readSource('src/locales/lang/zh-CN/pages.js'),
     readSource('src/locales/lang/en-US/pages.js'),
     readSource('src/views/resource/ProviderEditDialog.vue'),
-    readSource('src/views/resource/provider.vue'),
+    readSource('src/views/resource/Provider.vue'),
     readSource('src/views/resource/ProviderDetail.vue'),
     readSource('src/views/resource/EndpointEditDialog.vue'),
     readSource('src/views/resource/ModelDetail.vue'),
