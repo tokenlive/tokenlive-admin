@@ -768,6 +768,13 @@ export default {
     'pages.model.dialect.modeHint': 'Append places content after existing instructions to maximize Prompt Cache hits.',
     'pages.model.dialect.preset': 'Preset Template',
     'pages.model.dialect.presetPlaceholder': 'Search or select a preset template to populate the editor',
+    'pages.model.dialect.presetCustom': 'Custom',
+    'pages.model.dialect.presetCustomGroup': 'Custom Input',
+    'pages.model.dialect.presetCustomHint':
+        'Using custom content. Editing a preset in the editor below also switches to custom automatically.',
+    'pages.model.dialect.presetOverwriteTitle': 'Overwrite current prompt?',
+    'pages.model.dialect.presetOverwriteContent':
+        'Applying preset "{name}" will overwrite the system prompt you have edited below. This cannot be undone.',
     'pages.model.dialect.presetEmptyHint':
         'No presets configured. Write a prompt below, or add entries manually to src/views/resource/promptPresets.js.',
     'pages.model.dialect.systemPrompt': 'System Prompt',

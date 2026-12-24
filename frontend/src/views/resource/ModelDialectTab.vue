@@ -47,6 +47,13 @@
                         v-if="isConfigurable(record.implementation)"
                         class="dialect-summary">
                         <a-tag color="blue">{{ parseConfig(record.config).mode }}</a-tag>
+                        <a-tag
+                            v-if="
+                                parseConfig(record.config).mode !== 'strip' && parseConfig(record.config).system_prompt
+                            "
+                            :color="parseConfig(record.config).preset_id ? 'purple' : 'cyan'">
+                            {{ promptSourceLabel(parseConfig(record.config)) }}
+                        </a-tag>
                         <a-tag v-if="parseConfig(record.config).system_prompt">
                             {{
                                 $t('pages.model.dialect.promptChars', {
@@ -159,15 +166,14 @@
                     <a-form-item
                         v-if="promptForm.mode !== 'strip'"
                         :label="$t('pages.model.dialect.preset')"
-                        :extra="presets.length ? undefined : $t('pages.model.dialect.presetEmptyHint')">
+                        :extra="presetFieldExtra">
                         <a-select
-                            :value="promptForm.preset_id || undefined"
-                            allow-clear
+                            :value="promptForm.preset_id || CUSTOM_PRESET"
                             show-search
                             :filter-option="filterPresetOption"
                             :options="groupedPresetOptions"
                             :placeholder="$t('pages.model.dialect.presetPlaceholder')"
-                            :disabled="busy || !presets.length"
+                            :disabled="busy"
                             @change="onPresetChange" />
                     </a-form-item>
 
@@ -250,6 +256,8 @@ import { Modal } from 'ant-design-vue'
 import { createDialect, delDialect, getDialectList, toggleDialectEnabled, updateDialect } from '@/apis/modules/policy'
 
 const PROMPT_OVERRIDE = 'prompt_override'
+// 预设下拉中的「自定义」哨兵值，提交时会被转换为空 preset_id。
+const CUSTOM_PRESET = '__custom__'
 
 const props = defineProps({
     modelId: { type: String, required: true },
@@ -329,6 +337,19 @@ const canSubmit = computed(() => {
     if (!selectedImplementation.value) return false
     return !missingPromptContent.value
 })
+const presetMap = computed(() => {
+    const map = new Map()
+    for (const preset of presets.value) {
+        if (!preset || typeof preset.id !== 'string' || typeof preset.text !== 'string') continue
+        map.set(preset.id, preset)
+    }
+    return map
+})
+const presetFieldExtra = computed(() => {
+    if (!presets.value.length) return t('pages.model.dialect.presetEmptyHint')
+    if (!promptForm.preset_id) return t('pages.model.dialect.presetCustomHint')
+    return undefined
+})
 const presetSearchIndex = computed(() => {
     const index = new Map()
     for (const preset of presets.value) {
@@ -348,7 +369,11 @@ const groupedPresetOptions = computed(() => {
         if (!groups.has(groupName)) groups.set(groupName, [])
         groups.get(groupName).push({ value: preset.id, label: name })
     }
-    return Array.from(groups.entries()).map(([label, options]) => ({ label, options }))
+    const customGroup = {
+        label: t('pages.model.dialect.presetCustomGroup'),
+        options: [{ value: CUSTOM_PRESET, label: t('pages.model.dialect.presetCustom') }],
+    }
+    return [customGroup, ...Array.from(groups.entries()).map(([label, options]) => ({ label, options }))]
 })
 
 function filterPresetOption(input, option) {
@@ -362,10 +387,17 @@ function filterPresetOption(input, option) {
         const groupLabel = String(option.label || '').toLowerCase()
         return tokens.every((token) => groupLabel.includes(token))
     }
+    if (option?.value === CUSTOM_PRESET) return true
     const haystack =
         presetSearchIndex.value.get(option?.value) ||
         `${String(option?.label || '')} ${String(option?.value || '')}`.toLowerCase()
     return tokens.every((token) => haystack.includes(token))
+}
+
+function promptSourceLabel(cfg) {
+    if (!cfg.preset_id) return t('pages.model.dialect.presetCustom')
+    const preset = presetMap.value.get(cfg.preset_id)
+    return preset && typeof preset.name === 'string' && preset.name ? preset.name : cfg.preset_id
 }
 
 function isConfigurable(implementation) {
@@ -434,16 +466,47 @@ async function ensurePresetsLoaded() {
     }
 }
 
+function applyPreset(preset) {
+    // 先写入文本再设置 preset_id，避免文本 watcher 误判为自定义编辑。
+    promptForm.system_prompt = preset.text
+    promptForm.preset_id = preset.id
+}
+
 function onPresetChange(presetId) {
-    if (!presetId) {
+    if (!presetId || presetId === CUSTOM_PRESET) {
+        // 切换为自定义：保留编辑框现有内容，仅解除与预设的关联。
         promptForm.preset_id = ''
         return
     }
-    const found = presets.value.find((item) => item && item.id === presetId)
+    if (presetId === promptForm.preset_id) return
+    const found = presetMap.value.get(presetId)
     if (!found) return
-    promptForm.preset_id = found.id
-    promptForm.system_prompt = found.text
+    const current = promptForm.system_prompt
+    const currentPreset = promptForm.preset_id ? presetMap.value.get(promptForm.preset_id) : null
+    const hasUnsavedEdits = current.trim() !== '' && (!currentPreset || currentPreset.text !== current)
+    if (!hasUnsavedEdits) {
+        applyPreset(found)
+        return
+    }
+    Modal.confirm({
+        title: t('pages.model.dialect.presetOverwriteTitle'),
+        content: t('pages.model.dialect.presetOverwriteContent', { name: found.name || found.id }),
+        okText: t('button.confirm'),
+        onOk() {
+            applyPreset(found)
+        },
+    })
 }
+
+// 手动修改了预设内容时，自动切换为「自定义」，避免 preset_id 与实际文本不一致。
+watch(
+    () => promptForm.system_prompt,
+    (value) => {
+        if (!promptForm.preset_id) return
+        const preset = presetMap.value.get(promptForm.preset_id)
+        if (preset && preset.text !== value) promptForm.preset_id = ''
+    }
+)
 
 watch(selectedImplementation, (value) => {
     if (value === PROMPT_OVERRIDE) ensurePresetsLoaded()
@@ -454,7 +517,17 @@ async function load() {
     try {
         const result = await getDialectList({ model_id: props.modelId, current: 1, pageSize: 20 })
         loadFailed.value = !result.success
-        if (result.success) items.value = result.data || []
+        if (result.success) {
+            items.value = result.data || []
+            // 列表摘要需要展示预设名称时再按需加载预设库。
+            if (
+                items.value.some(
+                    (item) => item.implementation === PROMPT_OVERRIDE && parseConfig(item.config).preset_id
+                )
+            ) {
+                ensurePresetsLoaded()
+            }
+        }
     } catch {
         loadFailed.value = true
     } finally {

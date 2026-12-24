@@ -736,6 +736,11 @@ export default {
     'pages.model.dialect.modeHint': 'append 会将内容追加在原有系统提示词之后，可最大限度保留上游 Prompt Cache。',
     'pages.model.dialect.preset': '预设模板',
     'pages.model.dialect.presetPlaceholder': '搜索或选择预设模板（选中后填入下方编辑框）',
+    'pages.model.dialect.presetCustom': '自定义',
+    'pages.model.dialect.presetCustomGroup': '自定义输入',
+    'pages.model.dialect.presetCustomHint': '当前为自定义内容；在下方编辑框中修改预设内容后也会自动切换为自定义。',
+    'pages.model.dialect.presetOverwriteTitle': '覆盖当前提示词？',
+    'pages.model.dialect.presetOverwriteContent': '应用预设「{name}」会覆盖下方已编辑的系统提示词，此操作不可撤销。',
     'pages.model.dialect.presetEmptyHint':
         '当前预设库为空，可直接在下方填写提示词；也可在 src/views/resource/promptPresets.js 中手动维护模板。',
     'pages.model.dialect.systemPrompt': '系统提示词',
