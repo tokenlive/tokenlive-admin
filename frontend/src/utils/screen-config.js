@@ -28,6 +28,8 @@ export function getScreenSlides(canViewOps) {
 
 export const VALID_RANGES = ['1h', '6h', '24h', '7d', 'today']
 
+export const VALID_THEMES = ['dark', 'light']
+
 export const DEFAULT_SCREEN_OPTIONS = {
     interval: 30,
     range: '1h',
@@ -37,6 +39,7 @@ export const DEFAULT_SCREEN_OPTIONS = {
     alertPreempt: true,
     slide: 0,
     dailyReload: '',
+    theme: 'dark',
 }
 
 const DAILY_RELOAD_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
@@ -83,6 +86,9 @@ export function parseScreenOptions(query = {}) {
     const rawReload = typeof src.dailyReload === 'string' ? src.dailyReload.trim() : ''
     const dailyReload = DAILY_RELOAD_PATTERN.test(rawReload) ? rawReload : DEFAULT_SCREEN_OPTIONS.dailyReload
 
+    const rawTheme = typeof src.theme === 'string' ? src.theme.trim().toLowerCase() : ''
+    const theme = VALID_THEMES.includes(rawTheme) ? rawTheme : DEFAULT_SCREEN_OPTIONS.theme
+
     return {
         interval,
         range,
@@ -92,6 +98,7 @@ export function parseScreenOptions(query = {}) {
         alertPreempt,
         slide,
         dailyReload,
+        theme,
     }
 }
 
@@ -128,6 +135,9 @@ export function buildScreenQuery(options = {}, startSlide) {
     }
     if (normalized.dailyReload !== DEFAULT_SCREEN_OPTIONS.dailyReload) {
         query.dailyReload = normalized.dailyReload
+    }
+    if (normalized.theme !== DEFAULT_SCREEN_OPTIONS.theme) {
+        query.theme = normalized.theme
     }
     return query
 }

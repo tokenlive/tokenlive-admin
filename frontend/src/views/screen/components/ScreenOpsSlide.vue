@@ -35,7 +35,7 @@
                     </div>
                     <x-chart
                         v-else
-                        theme="dark"
+                        :theme="props.theme"
                         :options="trendChartOptions"
                         @init="bindOpsChart" />
                 </div>
@@ -52,7 +52,7 @@
                 <div class="panel-body">
                     <x-chart
                         v-if="stats?.total_events != null"
-                        theme="dark"
+                        :theme="props.theme"
                         :options="distributionChartOptions" />
                     <div
                         v-else
@@ -140,6 +140,7 @@ defineOptions({
 
 const props = defineProps({
     active: { type: Boolean, default: true },
+    theme: { type: String, default: 'dark' },
     stats: { type: Object, default: () => ({}) },
     feedState: { type: String, default: 'loading' },
     events: { type: Array, default: () => [] },
@@ -148,6 +149,7 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const isDark = computed(() => props.theme !== 'light')
 
 const { bindChart: bindOpsChart } = useChartAutoTooltip({
     active: toRef(props, 'active'),
@@ -196,17 +198,20 @@ const feedRows = computed(() => (props.events || []).slice(0, 9))
 const trendChartOptions = computed(() => {
     const trend = props.stats?.trend || []
     const times = trend.map((p) => p.time?.split(' ')[1] || p.time || '')
-    const axisLabelColor = 'rgba(196, 207, 224, 0.72)'
-    const splitColor = 'rgba(148, 163, 184, 0.1)'
+    const dark = isDark.value
+    const axisLabelColor = dark ? 'rgba(196, 207, 224, 0.72)' : '#475569'
+    const axisLineColor = dark ? 'rgba(148, 163, 184, 0.18)' : 'rgba(15, 23, 42, 0.14)'
+    const splitColor = dark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(15, 23, 42, 0.08)'
 
     return {
         backgroundColor: 'transparent',
         color: OPS_EVENT_TYPES.map((item) => item.color),
         tooltip: {
             trigger: 'axis',
-            backgroundColor: 'rgba(10, 15, 28, 0.96)',
-            borderColor: 'rgba(148, 163, 184, 0.2)',
-            textStyle: { color: '#f1f5f9', fontSize: 12 },
+            backgroundColor: dark ? 'rgba(10, 15, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            borderColor: dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)',
+            textStyle: { color: dark ? '#f1f5f9' : '#0f172a', fontSize: 12 },
+            extraCssText: dark ? undefined : 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);',
         },
         legend: {
             top: 0,
@@ -222,7 +227,7 @@ const trendChartOptions = computed(() => {
             type: 'category',
             data: times,
             boundaryGap: false,
-            axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.18)' } },
+            axisLine: { lineStyle: { color: axisLineColor } },
             axisLabel: { color: axisLabelColor, hideOverlap: true },
         },
         yAxis: {
@@ -247,7 +252,10 @@ const trendChartOptions = computed(() => {
 
 const distributionChartOptions = computed(() => {
     const total = props.stats?.total_events || 0
-    const textColor = 'rgba(226, 232, 240, 0.78)'
+    const dark = isDark.value
+    const textColor = dark ? 'rgba(226, 232, 240, 0.78)' : '#475569'
+    const strongColor = dark ? '#f8fafc' : '#0f172a'
+    const borderColor = dark ? '#0b1120' : '#ffffff'
     return {
         backgroundColor: 'transparent',
         color: OPS_EVENT_TYPES.map((item) => item.color),
@@ -257,14 +265,15 @@ const distributionChartOptions = computed(() => {
             left: '33%',
             top: '39%',
             textAlign: 'center',
-            textStyle: { fontSize: 20, fontWeight: 700, color: '#f8fafc' },
+            textStyle: { fontSize: 20, fontWeight: 700, color: strongColor },
             subtextStyle: { fontSize: 11, color: textColor },
         },
         tooltip: {
             trigger: 'item',
-            backgroundColor: 'rgba(10, 15, 28, 0.96)',
-            borderColor: 'rgba(148, 163, 184, 0.2)',
-            textStyle: { color: '#f1f5f9' },
+            backgroundColor: dark ? 'rgba(10, 15, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            borderColor: dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)',
+            textStyle: { color: dark ? '#f1f5f9' : '#0f172a' },
+            extraCssText: dark ? undefined : 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);',
             formatter: '{b}: {c} ({d}%)',
         },
         legend: {
@@ -285,7 +294,7 @@ const distributionChartOptions = computed(() => {
                 center: ['34%', '50%'],
                 avoidLabelOverlap: false,
                 label: { show: false },
-                itemStyle: { borderColor: '#0b1120', borderWidth: 2, borderRadius: 4 },
+                itemStyle: { borderColor, borderWidth: 2, borderRadius: 4 },
                 data: OPS_EVENT_TYPES.map((item) => ({
                     value: props.stats?.[item.statKey] || 0,
                     name: t(`pages.ops.${item.key}`),
@@ -315,10 +324,11 @@ const distributionChartOptions = computed(() => {
 }
 
 .ops-counter-card {
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-kpi-bg);
+    border: 1px solid var(--screen-border);
     border-top: 3px solid var(--ops-accent);
     border-radius: 10px;
+    box-shadow: var(--screen-panel-shadow);
     padding: clamp(8px, 0.7vw, 14px) clamp(10px, 0.85vw, 16px);
     display: flex;
     flex-direction: column;
@@ -328,7 +338,7 @@ const distributionChartOptions = computed(() => {
 
 .ops-counter-label {
     font-size: clamp(11px, 0.72vw, 14px);
-    color: rgba(203, 213, 225, 0.8);
+    color: var(--screen-text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -339,7 +349,7 @@ const distributionChartOptions = computed(() => {
     font-size: clamp(20px, 1.45vw, 34px);
     font-weight: 700;
     line-height: 1.15;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
 }
 
 .ops-charts-row {
@@ -352,8 +362,8 @@ const distributionChartOptions = computed(() => {
 }
 
 .screen-panel {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-panel-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 12px;
     padding: clamp(10px, 0.85vw, 16px);
     display: flex;
@@ -361,7 +371,7 @@ const distributionChartOptions = computed(() => {
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--screen-panel-shadow);
 }
 
 .panel-header {
@@ -379,7 +389,7 @@ const distributionChartOptions = computed(() => {
     gap: 8px;
     font-size: clamp(13px, 0.85vw, 18px);
     font-weight: 650;
-    color: #f1f5f9;
+    color: var(--screen-text-title);
 }
 
 .panel-accent {
@@ -388,13 +398,13 @@ const distributionChartOptions = computed(() => {
     border-radius: 2px;
 
     &--blue {
-        background: #38bdf8;
+        background: var(--screen-accent-blue);
     }
     &--rose {
-        background: #fb7185;
+        background: var(--screen-accent-rose);
     }
     &--amber {
-        background: #fbbf24;
+        background: var(--screen-accent-amber);
     }
 }
 
@@ -402,14 +412,14 @@ const distributionChartOptions = computed(() => {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+    background: var(--screen-ok);
+    box-shadow: 0 0 8px var(--screen-ok-glow);
 }
 
 .panel-tag {
     font-size: clamp(11px, 0.7vw, 13px);
-    color: rgba(148, 163, 184, 0.85);
-    background: rgba(148, 163, 184, 0.1);
+    color: var(--screen-text-muted);
+    background: var(--screen-tag-bg);
     padding: 2px 8px;
     border-radius: 999px;
 }
@@ -429,11 +439,11 @@ const distributionChartOptions = computed(() => {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    color: rgba(148, 163, 184, 0.72);
+    color: var(--screen-text-subtle);
     font-size: clamp(12px, 0.8vw, 16px);
 
     &--healthy {
-        color: #34d399;
+        color: var(--screen-ok);
     }
 }
 
@@ -462,24 +472,24 @@ const distributionChartOptions = computed(() => {
     gap: 10px;
     padding: clamp(5px, 0.42vw, 8px) 12px;
     border-radius: 8px;
-    background: rgba(30, 41, 59, 0.42);
+    background: var(--screen-surface-row);
     border: 1px solid transparent;
     font-size: clamp(11px, 0.72vw, 15px);
-    color: #e2e8f0;
+    color: var(--screen-text-base);
     transition: all 0.3s ease;
 
     &--head {
-        background: rgba(30, 41, 59, 0.75);
-        color: rgba(148, 163, 184, 0.85);
+        background: var(--screen-surface-head);
+        color: var(--screen-text-muted);
         font-size: clamp(10px, 0.66vw, 13px);
         font-weight: 600;
         flex-shrink: 0;
     }
 
     &.is-fresh {
-        border-color: rgba(251, 191, 36, 0.72);
-        background: rgba(251, 191, 36, 0.14);
-        box-shadow: 0 0 16px rgba(251, 191, 36, 0.22);
+        border-color: var(--screen-fresh-border);
+        background: var(--screen-fresh-bg);
+        box-shadow: var(--screen-fresh-shadow);
     }
 }
 
@@ -489,9 +499,9 @@ const distributionChartOptions = computed(() => {
     font-weight: 600;
     padding: 2px 8px;
     border-radius: 5px;
-    color: var(--badge-color);
-    background: color-mix(in srgb, var(--badge-color) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--badge-color) 40%, transparent);
+    color: color-mix(in srgb, var(--badge-color) var(--screen-badge-text-ratio), var(--screen-badge-text-mix));
+    background: color-mix(in srgb, var(--badge-color) var(--screen-badge-bg-ratio), var(--screen-badge-bg-mix));
+    border: 1px solid color-mix(in srgb, var(--badge-color) var(--screen-badge-border-ratio), transparent);
     white-space: nowrap;
 }
 
@@ -503,11 +513,11 @@ const distributionChartOptions = computed(() => {
 
 .strong-cell {
     font-weight: 600;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
 }
 
 .muted-cell {
-    color: rgba(148, 163, 184, 0.8);
+    color: var(--screen-text-muted);
 }
 
 .tabular-nums {

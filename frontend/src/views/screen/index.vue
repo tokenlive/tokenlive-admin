@@ -2,8 +2,9 @@
     <div
         v-if="canViewScreen"
         class="screen-wall"
-        data-theme="dark"
+        :data-theme="screenTheme"
         :class="{
+            'screen-wall--light': !isDark,
             'screen-wall--cursor-hidden': !controlsVisible && !controlsPinned,
             'screen-wall--alert': circuitBreakers.length > 0,
         }">
@@ -95,7 +96,7 @@
                                 v-model:value="trendsRange"
                                 size="small"
                                 class="screen-select"
-                                popup-class-name="screen-dark-dropdown"
+                                :popup-class-name="isDark ? 'screen-dropdown--dark' : 'screen-dropdown--light'"
                                 :get-popup-container="(trigger) => trigger.parentElement"
                                 @dropdownVisibleChange="(open) => (controlsPinned = open)"
                                 @change="syncUrlConfig">
@@ -114,7 +115,7 @@
                                 :value="slideState.intervalSeconds"
                                 size="small"
                                 class="screen-select screen-select--narrow"
-                                popup-class-name="screen-dark-dropdown"
+                                :popup-class-name="isDark ? 'screen-dropdown--dark' : 'screen-dropdown--light'"
                                 :get-popup-container="(trigger) => trigger.parentElement"
                                 @dropdownVisibleChange="(open) => (controlsPinned = open)"
                                 @change="handleIntervalChange">
@@ -132,6 +133,85 @@
                                 @click="handleTogglePause">
                                 <play-circle-outlined v-if="slideState.paused" />
                                 <pause-circle-outlined v-else />
+                            </button>
+
+                            <button
+                                type="button"
+                                class="ctrl-btn ctrl-btn--theme"
+                                :title="isDark ? t('pages.screen.ctrl.themeLight') : t('pages.screen.ctrl.themeDark')"
+                                :aria-label="
+                                    isDark ? t('pages.screen.ctrl.themeLight') : t('pages.screen.ctrl.themeDark')
+                                "
+                                @click="handleToggleTheme">
+                                <svg
+                                    v-if="isDark"
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <circle
+                                        cx="12"
+                                        cy="12"
+                                        r="5"></circle>
+                                    <line
+                                        x1="12"
+                                        y1="1"
+                                        x2="12"
+                                        y2="3"></line>
+                                    <line
+                                        x1="12"
+                                        y1="21"
+                                        x2="12"
+                                        y2="23"></line>
+                                    <line
+                                        x1="4.22"
+                                        y1="4.22"
+                                        x2="5.64"
+                                        y2="5.64"></line>
+                                    <line
+                                        x1="18.36"
+                                        y1="18.36"
+                                        x2="19.78"
+                                        y2="19.78"></line>
+                                    <line
+                                        x1="1"
+                                        y1="12"
+                                        x2="3"
+                                        y2="12"></line>
+                                    <line
+                                        x1="21"
+                                        y1="12"
+                                        x2="23"
+                                        y2="12"></line>
+                                    <line
+                                        x1="4.22"
+                                        y1="19.78"
+                                        x2="5.64"
+                                        y2="18.36"></line>
+                                    <line
+                                        x1="18.36"
+                                        y1="5.64"
+                                        x2="19.78"
+                                        y2="4.22"></line>
+                                </svg>
+                                <svg
+                                    v-else
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    stroke-linecap="round"
+                                    stroke-linejoin="round"
+                                    aria-hidden="true">
+                                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                                </svg>
                             </button>
 
                             <button
@@ -216,7 +296,7 @@
                             <path
                                 :d="sparklinePath"
                                 fill="none"
-                                stroke="#34d399"
+                                :stroke="isDark ? '#34d399' : '#059669'"
                                 stroke-width="2"
                                 stroke-linecap="round"
                                 stroke-linejoin="round" />
@@ -494,6 +574,8 @@ const canViewOps = computed(() => canViewScreen.value && canReadAsset('opsMonito
 const visibleSlides = computed(() => getScreenSlides(canViewOps.value))
 
 const initialOptions = parseScreenOptions(route.query)
+const screenTheme = ref(initialOptions.theme)
+const isDark = computed(() => screenTheme.value === 'dark')
 const trendsRange = ref(initialOptions.range)
 const trendsGroupBy = ref('')
 const opsRange = ref(initialOptions.opsRange)
@@ -619,6 +701,7 @@ const activeSlideProps = computed(() => {
     if (name === 'overview') {
         return {
             active: true,
+            theme: screenTheme.value,
             firstLoading: firstLoading.value,
             trends,
             trendsGroupBy: trendsGroupBy.value,
@@ -635,6 +718,7 @@ const activeSlideProps = computed(() => {
     if (name === 'ops') {
         return {
             active: true,
+            theme: screenTheme.value,
             stats: opsStats.value,
             events: opsEvents.value,
             feedState: feedState.value,
@@ -644,6 +728,7 @@ const activeSlideProps = computed(() => {
     }
     return {
         active: true,
+        theme: screenTheme.value,
         autoplay: !slideState.paused,
         authorized: userStore.isLogin,
         canViewAPIKeyUsage: canViewAPIKeyUsage.value,
@@ -740,10 +825,16 @@ function syncUrlConfig() {
             autoplay: !slideState.paused,
             alertPreempt: alertPreemptEnabled.value,
             dailyReload: dailyReload.value,
+            theme: screenTheme.value,
         },
         route.query.slide
     )
     void router.replace({ query })
+}
+
+function handleToggleTheme() {
+    screenTheme.value = screenTheme.value === 'dark' ? 'light' : 'dark'
+    syncUrlConfig()
 }
 
 function handleIntervalChange(sec) {
@@ -845,6 +936,9 @@ function handleKeyDown(e) {
         syncSlideState(slideController.prev())
     } else if (/^[1-3]$/.test(e.key) && Number(e.key) <= visibleSlides.value.length) {
         handleGoToSlide(Number(e.key) - 1)
+    } else if (e.key === 't' || e.key === 'T') {
+        e.preventDefault()
+        handleToggleTheme()
     } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault()
         void toggleFullscreen()
@@ -873,16 +967,249 @@ onUnmounted(() => {
 
 <style lang="less" scoped>
 .screen-wall {
+    /* 画布与表面 */
+    --screen-bg:
+        radial-gradient(ellipse at 14% 12%, rgba(47, 140, 255, 0.14) 0%, transparent 45%),
+        radial-gradient(ellipse at 86% 10%, rgba(139, 92, 246, 0.12) 0%, transparent 42%),
+        radial-gradient(ellipse at 50% 92%, rgba(35, 199, 183, 0.08) 0%, transparent 48%), #070b14;
+    --screen-topbar-bg: rgba(15, 23, 42, 0.82);
+    --screen-bottombar-bg: rgba(15, 23, 42, 0.8);
+    --screen-panel-bg: rgba(15, 23, 42, 0.78);
+    --screen-panel-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    --screen-kpi-bg: rgba(15, 23, 42, 0.82);
+    --screen-kpi-glow-alpha: 0.16;
+    --screen-surface: rgba(30, 41, 59, 0.55);
+    --screen-surface-row: rgba(30, 41, 59, 0.42);
+    --screen-surface-head: rgba(30, 41, 59, 0.75);
+    --screen-surface-card: rgba(30, 41, 59, 0.48);
+    --screen-surface-strong: rgba(30, 41, 59, 0.85);
+    --screen-controls-bg: rgba(15, 23, 42, 0.96);
+    --screen-pills-bg: rgba(15, 23, 42, 0.9);
+    --screen-muted-bg: rgba(148, 163, 184, 0.14);
+    --screen-muted-text: #94a3b8;
+    --screen-unknown-dot: #64748b;
+
+    /* 边框与轨道 */
+    --screen-border: rgba(148, 163, 184, 0.14);
+    --screen-border-strong: rgba(148, 163, 184, 0.22);
+    --screen-border-soft: rgba(148, 163, 184, 0.1);
+    --screen-track-bg: rgba(148, 163, 184, 0.16);
+    --screen-tag-bg: rgba(148, 163, 184, 0.1);
+
+    /* 文字层级 */
+    --screen-text-strong: #f8fafc;
+    --screen-text-title: #f1f5f9;
+    --screen-text-base: #e2e8f0;
+    --screen-text-secondary: rgba(203, 213, 225, 0.82);
+    --screen-text-muted: rgba(148, 163, 184, 0.82);
+    --screen-text-subtle: rgba(148, 163, 184, 0.72);
+
+    /* 强调语义色 */
+    --screen-accent-blue: #38bdf8;
+    --screen-accent-blue-rgb: 56, 189, 248;
+    --screen-accent-blue-text: #7dd3fc;
+    --screen-accent-blue-bg: rgba(56, 189, 248, 0.14);
+    --screen-accent-blue-bg-active: rgba(56, 189, 248, 0.22);
+    --screen-accent-blue-border: rgba(56, 189, 248, 0.35);
+    --screen-accent-blue-hover-border: rgba(56, 189, 248, 0.55);
+    --screen-accent-purple: #a78bfa;
+    --screen-accent-purple-rgb: 167, 139, 250;
+    --screen-accent-purple-bg: rgba(167, 139, 250, 0.14);
+    --screen-accent-teal: #2dd4bf;
+    --screen-accent-teal-rgb: 45, 212, 191;
+    --screen-accent-amber: #fbbf24;
+    --screen-accent-amber-rgb: 251, 191, 36;
+    --screen-accent-amber-bg: rgba(251, 191, 36, 0.14);
+    --screen-accent-cyan: #22d3ee;
+    --screen-accent-cyan-rgb: 34, 211, 238;
+    --screen-accent-magenta: #f472b6;
+    --screen-accent-magenta-rgb: 244, 114, 182;
+    --screen-accent-rose: #fb7185;
+    --screen-accent-rose-rgb: 251, 113, 133;
+    --screen-accent-emerald: #34d399;
+    --screen-accent-emerald-rgb: 52, 211, 153;
+    --screen-accent-emerald-bg: rgba(52, 211, 153, 0.14);
+
+    /* 状态色 */
+    --screen-ok: #34d399;
+    --screen-ok-bg: rgba(52, 211, 153, 0.15);
+    --screen-ok-glow: rgba(52, 211, 153, 0.8);
+    --screen-warn: #fbbf24;
+    --screen-warn-dot: #fbbf24;
+    --screen-warn-bg: rgba(251, 191, 36, 0.16);
+    --screen-warn-border: rgba(251, 191, 36, 0.35);
+    --screen-warn-glow: rgba(251, 191, 36, 0.7);
+    --screen-err: #f87171;
+    --screen-err-bg: rgba(248, 113, 113, 0.18);
+    --screen-err-card-bg: rgba(127, 29, 29, 0.18);
+    --screen-err-border: rgba(248, 113, 113, 0.45);
+    --screen-err-glow: rgba(248, 113, 113, 0.8);
+    --screen-err-hover-text: #fca5a5;
+    --screen-err-hover-border: rgba(248, 113, 113, 0.55);
+    --screen-breaker-tag-text: #fca5a5;
+    --screen-breaker-tag-bg: rgba(239, 68, 68, 0.22);
+
+    /* 告警栏 / 抢占 / 新事件 */
+    --screen-alert-perimeter-shadow: inset 0 0 42px rgba(244, 63, 94, 0.55);
+    --screen-alert-bar-bg: linear-gradient(90deg, rgba(244, 63, 94, 0.2), rgba(15, 23, 42, 0.9));
+    --screen-alert-bar-border: rgba(244, 63, 94, 0.45);
+    --screen-alert-bar-text: #fda4af;
+    --screen-alert-bar-title: #fecdd3;
+    --screen-alert-bar-names: #ffe4e6;
+    --screen-preempt-bg: rgba(245, 158, 11, 0.2);
+    --screen-preempt-text: #fef08a;
+    --screen-fresh-bg: rgba(251, 191, 36, 0.14);
+    --screen-fresh-border: rgba(251, 191, 36, 0.72);
+    --screen-fresh-shadow: 0 0 16px rgba(251, 191, 36, 0.22);
+
+    /* 排名徽章 */
+    --screen-rank-bg: rgba(148, 163, 184, 0.14);
+    --screen-rank-text: #cbd5e1;
+    --screen-rank-1-bg: rgba(251, 191, 36, 0.24);
+    --screen-rank-1-text: #fbbf24;
+    --screen-rank-2-bg: rgba(148, 163, 184, 0.28);
+    --screen-rank-2-text: #f8fafc;
+    --screen-rank-3-bg: rgba(249, 115, 22, 0.24);
+    --screen-rank-3-text: #fb923c;
+
+    /* 运维事件 Badge 混合参数 */
+    --screen-badge-text-ratio: 100%;
+    --screen-badge-text-mix: #0f172a;
+    --screen-badge-bg-ratio: 16%;
+    --screen-badge-bg-mix: transparent;
+    --screen-badge-border-ratio: 40%;
+
+    /* 进度条渐变 */
+    --screen-bar-gradient: linear-gradient(90deg, #38bdf8, #818cf8);
+    --screen-share-gradient: linear-gradient(90deg, #22d3ee, #38bdf8);
+    --screen-slide-progress-gradient: linear-gradient(90deg, #38bdf8, #22d3ee);
+
     width: 100vw;
     height: 100vh;
     overflow: hidden;
     position: relative;
-    color: #e2e8f0;
-    background:
-        radial-gradient(ellipse at 14% 12%, rgba(47, 140, 255, 0.14) 0%, transparent 45%),
-        radial-gradient(ellipse at 86% 10%, rgba(139, 92, 246, 0.12) 0%, transparent 42%),
-        radial-gradient(ellipse at 50% 92%, rgba(35, 199, 183, 0.08) 0%, transparent 48%), #070b14;
+    color: var(--screen-text-base);
+    background: var(--screen-bg);
     user-select: none;
+
+    &--light {
+        /* 画布与表面 */
+        --screen-bg:
+            radial-gradient(ellipse at 14% 12%, rgba(14, 165, 233, 0.08) 0%, transparent 45%),
+            radial-gradient(ellipse at 86% 10%, rgba(124, 92, 252, 0.07) 0%, transparent 42%),
+            radial-gradient(ellipse at 50% 92%, rgba(20, 184, 166, 0.06) 0%, transparent 48%), #eef2f7;
+        --screen-topbar-bg: rgba(255, 255, 255, 0.94);
+        --screen-bottombar-bg: rgba(255, 255, 255, 0.94);
+        --screen-panel-bg: rgba(255, 255, 255, 0.95);
+        --screen-panel-shadow: 0 6px 20px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+        --screen-kpi-bg: rgba(255, 255, 255, 0.96);
+        --screen-kpi-glow-alpha: 0.11;
+        --screen-surface: rgba(241, 245, 249, 0.86);
+        --screen-surface-row: rgba(248, 250, 252, 0.95);
+        --screen-surface-head: rgba(226, 232, 240, 0.72);
+        --screen-surface-card: rgba(248, 250, 252, 0.95);
+        --screen-surface-strong: #f1f5f9;
+        --screen-controls-bg: rgba(255, 255, 255, 0.97);
+        --screen-pills-bg: #f1f5f9;
+        --screen-muted-bg: rgba(100, 116, 139, 0.12);
+        --screen-muted-text: #64748b;
+        --screen-unknown-dot: #94a3b8;
+
+        /* 边框与轨道 */
+        --screen-border: rgba(15, 23, 42, 0.09);
+        --screen-border-strong: rgba(15, 23, 42, 0.16);
+        --screen-border-soft: rgba(15, 23, 42, 0.07);
+        --screen-track-bg: rgba(15, 23, 42, 0.1);
+        --screen-tag-bg: rgba(15, 23, 42, 0.06);
+
+        /* 文字层级 */
+        --screen-text-strong: #0f172a;
+        --screen-text-title: #0f172a;
+        --screen-text-base: #1e293b;
+        --screen-text-secondary: #475569;
+        --screen-text-muted: #64748b;
+        --screen-text-subtle: #64748b;
+
+        /* 强调语义色（深一阶高对比度） */
+        --screen-accent-blue: #0284c7;
+        --screen-accent-blue-rgb: 2, 132, 199;
+        --screen-accent-blue-text: #0369a1;
+        --screen-accent-blue-bg: rgba(2, 132, 199, 0.1);
+        --screen-accent-blue-bg-active: rgba(2, 132, 199, 0.14);
+        --screen-accent-blue-border: rgba(2, 132, 199, 0.32);
+        --screen-accent-blue-hover-border: rgba(2, 132, 199, 0.5);
+        --screen-accent-purple: #7c3aed;
+        --screen-accent-purple-rgb: 124, 58, 237;
+        --screen-accent-purple-bg: rgba(124, 58, 237, 0.1);
+        --screen-accent-teal: #0d9488;
+        --screen-accent-teal-rgb: 13, 148, 136;
+        --screen-accent-amber: #d97706;
+        --screen-accent-amber-rgb: 217, 119, 6;
+        --screen-accent-amber-bg: rgba(217, 119, 6, 0.1);
+        --screen-accent-cyan: #0891b2;
+        --screen-accent-cyan-rgb: 8, 145, 178;
+        --screen-accent-magenta: #db2777;
+        --screen-accent-magenta-rgb: 219, 39, 119;
+        --screen-accent-rose: #e11d48;
+        --screen-accent-rose-rgb: 225, 29, 72;
+        --screen-accent-emerald: #059669;
+        --screen-accent-emerald-rgb: 5, 150, 105;
+        --screen-accent-emerald-bg: rgba(5, 150, 105, 0.1);
+
+        /* 状态色 */
+        --screen-ok: #059669;
+        --screen-ok-bg: rgba(5, 150, 105, 0.12);
+        --screen-ok-glow: rgba(5, 150, 105, 0.45);
+        --screen-warn: #b45309;
+        --screen-warn-dot: #d97706;
+        --screen-warn-bg: rgba(217, 119, 6, 0.12);
+        --screen-warn-border: rgba(217, 119, 6, 0.32);
+        --screen-warn-glow: rgba(217, 119, 6, 0.4);
+        --screen-err: #dc2626;
+        --screen-err-bg: rgba(220, 38, 38, 0.11);
+        --screen-err-card-bg: rgba(254, 226, 226, 0.7);
+        --screen-err-border: rgba(220, 38, 38, 0.38);
+        --screen-err-glow: rgba(220, 38, 38, 0.45);
+        --screen-err-hover-text: #dc2626;
+        --screen-err-hover-border: rgba(220, 38, 38, 0.45);
+        --screen-breaker-tag-text: #b91c1c;
+        --screen-breaker-tag-bg: rgba(220, 38, 38, 0.12);
+
+        /* 告警栏 / 抢占 / 新事件 */
+        --screen-alert-perimeter-shadow: inset 0 0 36px rgba(225, 29, 72, 0.32);
+        --screen-alert-bar-bg: linear-gradient(90deg, rgba(254, 226, 226, 0.96), rgba(255, 241, 242, 0.96));
+        --screen-alert-bar-border: rgba(225, 29, 72, 0.35);
+        --screen-alert-bar-text: #9f1239;
+        --screen-alert-bar-title: #be123c;
+        --screen-alert-bar-names: #881337;
+        --screen-preempt-bg: rgba(254, 243, 199, 0.95);
+        --screen-preempt-text: #92400e;
+        --screen-fresh-bg: rgba(254, 243, 199, 0.75);
+        --screen-fresh-border: rgba(217, 119, 6, 0.55);
+        --screen-fresh-shadow: 0 0 12px rgba(217, 119, 6, 0.16);
+
+        /* 排名徽章 */
+        --screen-rank-bg: rgba(15, 23, 42, 0.07);
+        --screen-rank-text: #475569;
+        --screen-rank-1-bg: rgba(245, 158, 11, 0.18);
+        --screen-rank-1-text: #b45309;
+        --screen-rank-2-bg: rgba(100, 116, 139, 0.18);
+        --screen-rank-2-text: #334155;
+        --screen-rank-3-bg: rgba(234, 88, 12, 0.16);
+        --screen-rank-3-text: #c2410c;
+
+        /* 运维事件 Badge 混合参数 */
+        --screen-badge-text-ratio: 78%;
+        --screen-badge-text-mix: #0f172a;
+        --screen-badge-bg-ratio: 12%;
+        --screen-badge-bg-mix: #ffffff;
+        --screen-badge-border-ratio: 32%;
+
+        /* 进度条渐变 */
+        --screen-bar-gradient: linear-gradient(90deg, #0284c7, #6366f1);
+        --screen-share-gradient: linear-gradient(90deg, #0891b2, #0284c7);
+        --screen-slide-progress-gradient: linear-gradient(90deg, #0284c7, #0891b2);
+    }
 
     &--cursor-hidden {
         cursor: none;
@@ -894,7 +1221,7 @@ onUnmounted(() => {
     inset: 0;
     pointer-events: none;
     z-index: 40;
-    box-shadow: inset 0 0 42px rgba(244, 63, 94, 0.55);
+    box-shadow: var(--screen-alert-perimeter-shadow);
     animation: alert-perimeter-pulse 2.2s ease-in-out infinite;
 }
 
@@ -935,9 +1262,10 @@ onUnmounted(() => {
     align-items: center;
     gap: 12px;
     padding: clamp(6px, 0.5vw, 10px) clamp(10px, 0.9vw, 18px);
-    background: rgba(15, 23, 42, 0.82);
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: var(--screen-topbar-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 12px;
+    box-shadow: var(--screen-panel-shadow);
     min-width: 0;
 }
 
@@ -966,7 +1294,7 @@ onUnmounted(() => {
     font-size: clamp(15px, 1.05vw, 24px);
     font-weight: 700;
     letter-spacing: 0.02em;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     white-space: nowrap;
 }
 
@@ -974,9 +1302,9 @@ onUnmounted(() => {
     font-size: clamp(10px, 0.65vw, 13px);
     padding: 2px 8px;
     border-radius: 999px;
-    color: #7dd3fc;
-    background: rgba(56, 189, 248, 0.14);
-    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: var(--screen-accent-blue-text);
+    background: var(--screen-accent-blue-bg);
+    border: 1px solid var(--screen-accent-blue-border);
     white-space: nowrap;
 }
 
@@ -1001,14 +1329,14 @@ onUnmounted(() => {
     font-size: clamp(18px, 1.3vw, 28px);
     font-weight: 750;
     letter-spacing: 0.04em;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     white-space: nowrap;
 }
 
 .clock-date {
     font-size: clamp(10px, 0.68vw, 14px);
     font-weight: 500;
-    color: rgba(203, 213, 225, 0.82);
+    color: var(--screen-text-secondary);
     white-space: nowrap;
 }
 
@@ -1043,25 +1371,26 @@ onUnmounted(() => {
     padding: 2px 8px;
     border-radius: 999px;
     font-size: clamp(10px, 0.62vw, 12px);
-    background: rgba(30, 41, 59, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    color: #cbd5e1;
+    background: var(--screen-surface-strong);
+    border: 1px solid var(--screen-border);
+    color: var(--screen-text-secondary);
     white-space: nowrap;
 
     &--live .conn-dot {
-        background: #34d399;
-        box-shadow: 0 0 6px rgba(52, 211, 153, 0.85);
+        background: var(--screen-ok);
+        box-shadow: 0 0 6px var(--screen-ok-glow);
     }
     &--fallback .conn-dot,
     &--warn .conn-dot {
-        background: #fbbf24;
+        background: var(--screen-warn-dot);
     }
     &--warn {
-        color: #fde68a;
-        border-color: rgba(251, 191, 36, 0.35);
+        color: var(--screen-warn);
+        border-color: var(--screen-warn-border);
+        background: var(--screen-warn-bg);
     }
     &--reconnecting .conn-dot {
-        background: #f87171;
+        background: var(--screen-err);
     }
 }
 
@@ -1073,7 +1402,7 @@ onUnmounted(() => {
 
 .stale-time {
     font-size: clamp(10px, 0.62vw, 12px);
-    color: #fbbf24;
+    color: var(--screen-warn);
     white-space: nowrap;
 }
 
@@ -1087,9 +1416,10 @@ onUnmounted(() => {
     gap: 6px;
     padding: 4px 6px;
     border-radius: 9px;
-    background: rgba(15, 23, 42, 0.96);
+    background: var(--screen-controls-bg);
     backdrop-filter: blur(8px);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    border: 1px solid var(--screen-border-strong);
+    box-shadow: var(--screen-panel-shadow);
     z-index: 10;
     opacity: 0;
     pointer-events: none;
@@ -1108,9 +1438,9 @@ onUnmounted(() => {
     gap: 12px;
     padding: clamp(6px, 0.5vw, 10px) clamp(12px, 1vw, 18px);
     border-radius: 10px;
-    background: linear-gradient(90deg, rgba(244, 63, 94, 0.2), rgba(15, 23, 42, 0.9));
-    border: 1px solid rgba(244, 63, 94, 0.45);
-    color: #fda4af;
+    background: var(--screen-alert-bar-bg);
+    border: 1px solid var(--screen-alert-bar-border);
+    color: var(--screen-alert-bar-text);
     font-size: clamp(12px, 0.78vw, 16px);
     min-width: 0;
 }
@@ -1125,13 +1455,13 @@ onUnmounted(() => {
 
 .alert-bar-title {
     font-weight: 700;
-    color: #fecdd3;
+    color: var(--screen-alert-bar-title);
     white-space: nowrap;
 }
 
 .breaker-names {
     font-weight: 500;
-    color: #ffe4e6;
+    color: var(--screen-alert-bar-names);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1139,7 +1469,7 @@ onUnmounted(() => {
 
 .alert-bar-stale {
     font-size: clamp(11px, 0.68vw, 13px);
-    color: #fde68a;
+    color: var(--screen-warn);
     white-space: nowrap;
 }
 
@@ -1147,9 +1477,9 @@ onUnmounted(() => {
     font-size: clamp(11px, 0.7vw, 14px);
     padding: 3px 10px;
     border-radius: 6px;
-    color: #fef08a;
-    background: rgba(245, 158, 11, 0.2);
-    border: 1px solid rgba(251, 191, 36, 0.45);
+    color: var(--screen-preempt-text);
+    background: var(--screen-preempt-bg);
+    border: 1px solid var(--screen-warn-border);
     white-space: nowrap;
     flex-shrink: 0;
 }
@@ -1162,13 +1492,17 @@ onUnmounted(() => {
     }
 
     :deep(.ant-select-selector) {
-        background: rgba(30, 41, 59, 0.88) !important;
-        border-color: rgba(148, 163, 184, 0.24) !important;
-        color: #e2e8f0 !important;
+        background: var(--screen-surface-strong) !important;
+        border-color: var(--screen-border-strong) !important;
+        color: var(--screen-text-base) !important;
+    }
+
+    :deep(.ant-select-selection-item) {
+        color: var(--screen-text-base) !important;
     }
 
     :deep(.ant-select-arrow) {
-        color: rgba(148, 163, 184, 0.85);
+        color: var(--screen-text-muted);
     }
 }
 
@@ -1179,20 +1513,20 @@ onUnmounted(() => {
     align-items: center;
     justify-content: center;
     border-radius: 7px;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    background: rgba(30, 41, 59, 0.85);
-    color: #e2e8f0;
+    border: 1px solid var(--screen-border-strong);
+    background: var(--screen-surface-strong);
+    color: var(--screen-text-base);
     cursor: pointer;
     transition: all 0.2s ease;
 
     &:hover {
-        border-color: rgba(56, 189, 248, 0.55);
-        color: #7dd3fc;
+        border-color: var(--screen-accent-blue-hover-border);
+        color: var(--screen-accent-blue-text);
     }
 
     &--exit:hover {
-        border-color: rgba(248, 113, 113, 0.55);
-        color: #fca5a5;
+        border-color: var(--screen-err-hover-border);
+        color: var(--screen-err-hover-text);
     }
 }
 
@@ -1209,12 +1543,15 @@ onUnmounted(() => {
 }
 
 .kpi-card {
-    --kpi-accent: #38bdf8;
-    --kpi-rgb: 56, 189, 248;
-    background: radial-gradient(circle at 88% 14%, rgba(var(--kpi-rgb), 0.16), transparent 40%), rgba(15, 23, 42, 0.82);
-    border: 1px solid rgba(148, 163, 184, 0.15);
+    --kpi-accent: var(--screen-accent-blue);
+    --kpi-rgb: var(--screen-accent-blue-rgb);
+    background:
+        radial-gradient(circle at 88% 14%, rgba(var(--kpi-rgb), var(--screen-kpi-glow-alpha)), transparent 40%),
+        var(--screen-kpi-bg);
+    border: 1px solid var(--screen-border);
     border-top: 2px solid var(--kpi-accent);
     border-radius: 10px;
+    box-shadow: var(--screen-panel-shadow);
     padding: clamp(7px, 0.65vw, 13px) clamp(9px, 0.75vw, 15px);
     display: flex;
     flex-direction: column;
@@ -1225,41 +1562,41 @@ onUnmounted(() => {
         box-shadow 0.3s ease;
 
     &--green {
-        --kpi-accent: #34d399;
-        --kpi-rgb: 52, 211, 153;
+        --kpi-accent: var(--screen-accent-emerald);
+        --kpi-rgb: var(--screen-accent-emerald-rgb);
     }
     &--blue {
-        --kpi-accent: #38bdf8;
-        --kpi-rgb: 56, 189, 248;
+        --kpi-accent: var(--screen-accent-blue);
+        --kpi-rgb: var(--screen-accent-blue-rgb);
     }
     &--purple {
-        --kpi-accent: #a78bfa;
-        --kpi-rgb: 167, 139, 250;
+        --kpi-accent: var(--screen-accent-purple);
+        --kpi-rgb: var(--screen-accent-purple-rgb);
     }
     &--teal {
-        --kpi-accent: #2dd4bf;
-        --kpi-rgb: 45, 212, 191;
+        --kpi-accent: var(--screen-accent-teal);
+        --kpi-rgb: var(--screen-accent-teal-rgb);
     }
     &--amber {
-        --kpi-accent: #fbbf24;
-        --kpi-rgb: 251, 191, 36;
+        --kpi-accent: var(--screen-accent-amber);
+        --kpi-rgb: var(--screen-accent-amber-rgb);
     }
     &--cyan {
-        --kpi-accent: #22d3ee;
-        --kpi-rgb: 34, 211, 238;
+        --kpi-accent: var(--screen-accent-cyan);
+        --kpi-rgb: var(--screen-accent-cyan-rgb);
     }
     &--magenta {
-        --kpi-accent: #f472b6;
-        --kpi-rgb: 244, 114, 182;
+        --kpi-accent: var(--screen-accent-magenta);
+        --kpi-rgb: var(--screen-accent-magenta-rgb);
     }
     &--rose {
-        --kpi-accent: #fb7185;
-        --kpi-rgb: 251, 113, 133;
+        --kpi-accent: var(--screen-accent-rose);
+        --kpi-rgb: var(--screen-accent-rose-rgb);
     }
 
     &--flash {
-        border-color: rgba(251, 191, 36, 0.85);
-        box-shadow: 0 0 18px rgba(251, 191, 36, 0.25);
+        border-color: var(--screen-fresh-border);
+        box-shadow: var(--screen-fresh-shadow);
     }
 }
 
@@ -1269,7 +1606,7 @@ onUnmounted(() => {
     justify-content: space-between;
     gap: 6px;
     font-size: clamp(11px, 0.68vw, 14px);
-    color: rgba(203, 213, 225, 0.82);
+    color: var(--screen-text-secondary);
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -1280,21 +1617,21 @@ onUnmounted(() => {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #34d399;
-    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+    background: var(--screen-ok);
+    box-shadow: 0 0 0 0 rgba(var(--screen-accent-emerald-rgb), 0.65);
     animation: kpi-pulse-anim 1.8s infinite;
     flex-shrink: 0;
 }
 
 @keyframes kpi-pulse-anim {
     0% {
-        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65);
+        box-shadow: 0 0 0 0 rgba(var(--screen-accent-emerald-rgb), 0.65);
     }
     70% {
-        box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+        box-shadow: 0 0 0 7px rgba(var(--screen-accent-emerald-rgb), 0);
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+        box-shadow: 0 0 0 0 rgba(var(--screen-accent-emerald-rgb), 0);
     }
 }
 
@@ -1305,16 +1642,16 @@ onUnmounted(() => {
     font-weight: 700;
 
     &.is-ok {
-        color: #34d399;
-        background: rgba(52, 211, 153, 0.15);
+        color: var(--screen-ok);
+        background: var(--screen-ok-bg);
     }
     &.is-warn {
-        color: #fbbf24;
-        background: rgba(251, 191, 36, 0.16);
+        color: var(--screen-warn);
+        background: var(--screen-warn-bg);
     }
     &.is-err {
-        color: #f87171;
-        background: rgba(248, 113, 113, 0.18);
+        color: var(--screen-err);
+        background: var(--screen-err-bg);
     }
 }
 
@@ -1329,7 +1666,7 @@ onUnmounted(() => {
     margin: 3px 0;
     font-size: clamp(20px, 1.45vw, 34px);
     font-weight: 750;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     line-height: 1.1;
     white-space: nowrap;
     overflow: hidden;
@@ -1338,7 +1675,7 @@ onUnmounted(() => {
     small {
         font-size: clamp(11px, 0.68vw, 15px);
         font-weight: 500;
-        color: rgba(148, 163, 184, 0.85);
+        color: var(--screen-text-muted);
         margin-left: 3px;
     }
 }
@@ -1351,7 +1688,7 @@ onUnmounted(() => {
 
 .kpi-foot {
     font-size: clamp(10px, 0.6vw, 12px);
-    color: rgba(148, 163, 184, 0.74);
+    color: var(--screen-text-subtle);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1382,9 +1719,10 @@ onUnmounted(() => {
     justify-content: space-between;
     gap: 14px;
     padding: clamp(5px, 0.42vw, 8px) clamp(10px, 0.9vw, 16px);
-    background: rgba(15, 23, 42, 0.8);
-    border: 1px solid rgba(148, 163, 184, 0.15);
+    background: var(--screen-bottombar-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 10px;
+    box-shadow: var(--screen-panel-shadow);
     min-width: 0;
 }
 
@@ -1402,24 +1740,24 @@ onUnmounted(() => {
     gap: 6px;
     padding: 5px 12px;
     border-radius: 8px;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    background: rgba(30, 41, 59, 0.55);
-    color: rgba(203, 213, 225, 0.72);
+    border: 1px solid var(--screen-border);
+    background: var(--screen-surface);
+    color: var(--screen-text-secondary);
     font-size: clamp(11px, 0.7vw, 14px);
     cursor: pointer;
     overflow: hidden;
     transition: all 0.2s ease;
 
     &.is-active {
-        color: #f8fafc;
-        border-color: rgba(56, 189, 248, 0.45);
-        background: rgba(56, 189, 248, 0.14);
+        color: var(--screen-text-strong);
+        border-color: var(--screen-accent-blue-border);
+        background: var(--screen-accent-blue-bg);
         font-weight: 600;
     }
 }
 
 .slide-num {
-    color: #38bdf8;
+    color: var(--screen-accent-blue);
     font-weight: 700;
 }
 
@@ -1429,17 +1767,17 @@ onUnmounted(() => {
     right: 0;
     bottom: 0;
     height: 2px;
-    background: rgba(148, 163, 184, 0.16);
+    background: var(--screen-track-bg);
 }
 
 .slide-progress-fill {
     display: block;
     height: 100%;
-    background: linear-gradient(90deg, #38bdf8, #22d3ee);
+    background: var(--screen-slide-progress-gradient);
     transition: width 0.2s linear;
 
     &.is-paused {
-        background: #fbbf24;
+        background: var(--screen-warn-dot);
     }
 }
 
@@ -1460,7 +1798,7 @@ onUnmounted(() => {
 }
 
 .ticker-label {
-    color: rgba(148, 163, 184, 0.75);
+    color: var(--screen-text-muted);
     white-space: nowrap;
 }
 
@@ -1469,34 +1807,34 @@ onUnmounted(() => {
     border-radius: 5px;
     font-size: clamp(10px, 0.62vw, 12px);
     font-weight: 600;
-    color: var(--badge-color);
-    background: color-mix(in srgb, var(--badge-color) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--badge-color) 40%, transparent);
+    color: color-mix(in srgb, var(--badge-color) var(--screen-badge-text-ratio), var(--screen-badge-text-mix));
+    background: color-mix(in srgb, var(--badge-color) var(--screen-badge-bg-ratio), var(--screen-badge-bg-mix));
+    border: 1px solid color-mix(in srgb, var(--badge-color) var(--screen-badge-border-ratio), transparent);
     white-space: nowrap;
 }
 
 .ticker-text {
-    color: #e2e8f0;
+    color: var(--screen-text-base);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .ticker-time {
-    color: rgba(148, 163, 184, 0.8);
+    color: var(--screen-text-muted);
     white-space: nowrap;
 }
 
 .ticker-ok {
-    color: #34d399;
+    color: var(--screen-ok);
     white-space: nowrap;
 }
 
 .shortcuts-hint {
     font-size: clamp(10px, 0.62vw, 12px);
-    color: rgba(148, 163, 184, 0.7);
+    color: var(--screen-text-subtle);
     padding-left: 10px;
-    border-left: 1px solid rgba(148, 163, 184, 0.16);
+    border-left: 1px solid var(--screen-border);
     white-space: nowrap;
 }
 
@@ -1516,7 +1854,7 @@ onUnmounted(() => {
 </style>
 
 <style lang="less">
-.screen-dark-dropdown {
+.screen-dropdown--dark {
     background: #0f172a !important;
     border: 1px solid rgba(148, 163, 184, 0.22);
 
@@ -1531,6 +1869,25 @@ onUnmounted(() => {
     .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
         background: rgba(56, 189, 248, 0.24) !important;
         color: #7dd3fc !important;
+    }
+}
+
+.screen-dropdown--light {
+    background: #ffffff !important;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+
+    .ant-select-item {
+        color: #1e293b !important;
+    }
+
+    .ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+        background: rgba(2, 132, 199, 0.08) !important;
+    }
+
+    .ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+        background: rgba(2, 132, 199, 0.14) !important;
+        color: #0369a1 !important;
     }
 }
 </style>

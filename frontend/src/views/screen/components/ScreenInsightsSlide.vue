@@ -71,7 +71,7 @@
                         </div>
                         <div class="insights-chart-box">
                             <x-chart
-                                theme="dark"
+                                :theme="props.theme"
                                 :options="usageChartOptions"
                                 @init="bindUsageChart" />
                         </div>
@@ -96,7 +96,7 @@
                         v-else
                         class="insights-chart-box">
                         <x-chart
-                            theme="dark"
+                            :theme="props.theme"
                             :options="modelPerfCompareOptions"
                             @init="bindUsageChart" />
                     </div>
@@ -235,7 +235,7 @@
                     <div class="panel-body">
                         <x-chart
                             v-if="totalPolicies != null"
-                            theme="dark"
+                            :theme="props.theme"
                             :options="policyChartOptions" />
                         <div
                             v-else
@@ -324,6 +324,7 @@ defineOptions({
 
 const props = defineProps({
     active: { type: Boolean, default: true },
+    theme: { type: String, default: 'dark' },
     autoplay: { type: Boolean, default: true },
     authorized: { type: Boolean, default: false },
     canViewAPIKeyUsage: { type: Boolean, default: false },
@@ -334,6 +335,7 @@ const props = defineProps({
 })
 
 const { t, locale } = useI18n()
+const isDark = computed(() => props.theme !== 'light')
 const numberLocale = computed(() => (locale.value.startsWith('en') ? 'en-US' : 'zh-CN'))
 
 const { state: usageState } = useUsageTrends(toRef(props, 'authorized'))
@@ -391,7 +393,7 @@ const usageChartOptions = computed(() => ({
         category: category.value,
         timeRange: usageState.timeRange,
         t,
-        dark: true,
+        dark: isDark.value,
         locale: numberLocale.value,
     }),
     backgroundColor: 'transparent',
@@ -412,16 +414,22 @@ const modelPerfCompareOptions = computed(() => {
         const val = metricValue(item.otps)
         return val == null ? null : Number(val.toFixed(1))
     })
-    const textColor = 'rgba(203, 213, 225, 0.78)'
-    const splitColor = 'rgba(148, 163, 184, 0.1)'
+    const dark = isDark.value
+    const textColor = dark ? 'rgba(203, 213, 225, 0.78)' : '#475569'
+    const splitColor = dark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(15, 23, 42, 0.08)'
+    const axisLineColor = dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.14)'
+    const otpsColor = dark ? '#22d3ee' : '#0891b2'
+    const p50Color = dark ? '#38bdf8' : '#0ea5e9'
+    const p95Color = dark ? '#a78bfa' : '#7c3aed'
 
     return {
         backgroundColor: 'transparent',
         tooltip: {
             trigger: 'axis',
-            backgroundColor: 'rgba(10, 15, 28, 0.96)',
-            borderColor: 'rgba(148, 163, 184, 0.2)',
-            textStyle: { color: '#f1f5f9' },
+            backgroundColor: dark ? 'rgba(10, 15, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            borderColor: dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)',
+            textStyle: { color: dark ? '#f1f5f9' : '#0f172a' },
+            extraCssText: dark ? undefined : 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);',
         },
         legend: {
             top: 4,
@@ -432,7 +440,7 @@ const modelPerfCompareOptions = computed(() => {
             type: 'category',
             data: names,
             axisLabel: { color: textColor, interval: 0, rotate: names.length > 5 ? 18 : 0 },
-            axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.2)' } },
+            axisLine: { lineStyle: { color: axisLineColor } },
         },
         yAxis: [
             {
@@ -444,7 +452,7 @@ const modelPerfCompareOptions = computed(() => {
             {
                 type: 'value',
                 name: 't/s',
-                axisLabel: { color: '#22d3ee', formatter: '{value}' },
+                axisLabel: { color: otpsColor, formatter: '{value}' },
                 splitLine: { show: false },
             },
         ],
@@ -453,15 +461,15 @@ const modelPerfCompareOptions = computed(() => {
                 name: 'P50 Latency',
                 type: 'bar',
                 data: p50,
-                itemStyle: { color: '#38bdf8', borderRadius: [4, 4, 0, 0] },
+                itemStyle: { color: p50Color, borderRadius: [4, 4, 0, 0] },
             },
             {
                 name: 'P95 Latency',
                 type: 'bar',
                 data: p95,
-                itemStyle: { color: '#a78bfa', borderRadius: [4, 4, 0, 0] },
+                itemStyle: { color: p95Color, borderRadius: [4, 4, 0, 0] },
             },
-            { name: 'OTPS', type: 'line', yAxisIndex: 1, smooth: true, data: otps, itemStyle: { color: '#22d3ee' } },
+            { name: 'OTPS', type: 'line', yAxisIndex: 1, smooth: true, data: otps, itemStyle: { color: otpsColor } },
         ],
     }
 })
@@ -523,7 +531,10 @@ const totalPolicies = computed(() => {
 })
 
 const policyChartOptions = computed(() => {
-    const textColor = 'rgba(226, 232, 240, 0.78)'
+    const dark = isDark.value
+    const textColor = dark ? 'rgba(226, 232, 240, 0.78)' : '#475569'
+    const strongColor = dark ? '#f8fafc' : '#0f172a'
+    const borderColor = dark ? '#0b1120' : '#ffffff'
     return {
         backgroundColor: 'transparent',
         title: {
@@ -532,14 +543,15 @@ const policyChartOptions = computed(() => {
             left: '33%',
             top: '38%',
             textAlign: 'center',
-            textStyle: { fontSize: 18, fontWeight: 700, color: '#f8fafc' },
+            textStyle: { fontSize: 18, fontWeight: 700, color: strongColor },
             subtextStyle: { fontSize: 11, color: textColor },
         },
         tooltip: {
             trigger: 'item',
-            backgroundColor: 'rgba(10, 15, 28, 0.96)',
-            borderColor: 'rgba(148, 163, 184, 0.2)',
-            textStyle: { color: '#f1f5f9' },
+            backgroundColor: dark ? 'rgba(10, 15, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            borderColor: dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)',
+            textStyle: { color: dark ? '#f1f5f9' : '#0f172a' },
+            extraCssText: dark ? undefined : 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);',
             formatter: '{b}: {c} ({d}%)',
         },
         legend: {
@@ -559,7 +571,7 @@ const policyChartOptions = computed(() => {
                 center: ['33%', '50%'],
                 avoidLabelOverlap: false,
                 label: { show: false },
-                itemStyle: { borderColor: '#0b1120', borderWidth: 2, borderRadius: 4 },
+                itemStyle: { borderColor, borderWidth: 2, borderRadius: 4 },
                 data: POLICY_SPECS.map((spec) => ({
                     name: t(`pages.dashboard.policies.${spec.key}`),
                     value: props.policyCounts?.[spec.key] || 0,
@@ -601,8 +613,8 @@ const policyChartOptions = computed(() => {
 }
 
 .screen-panel {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-panel-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 12px;
     padding: clamp(10px, 0.85vw, 16px);
     display: flex;
@@ -610,7 +622,7 @@ const policyChartOptions = computed(() => {
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--screen-panel-shadow);
 }
 
 .panel-header {
@@ -628,7 +640,7 @@ const policyChartOptions = computed(() => {
     gap: 8px;
     font-size: clamp(13px, 0.85vw, 18px);
     font-weight: 650;
-    color: #f1f5f9;
+    color: var(--screen-text-title);
 }
 
 .panel-accent {
@@ -637,16 +649,16 @@ const policyChartOptions = computed(() => {
     border-radius: 2px;
 
     &--blue {
-        background: #38bdf8;
+        background: var(--screen-accent-blue);
     }
     &--cyan {
-        background: #22d3ee;
+        background: var(--screen-accent-cyan);
     }
     &--purple {
-        background: #a78bfa;
+        background: var(--screen-accent-purple);
     }
     &--emerald {
-        background: #34d399;
+        background: var(--screen-accent-emerald);
     }
 }
 
@@ -658,23 +670,23 @@ const policyChartOptions = computed(() => {
 
 .panel-tag {
     font-size: clamp(11px, 0.7vw, 13px);
-    color: rgba(148, 163, 184, 0.85);
-    background: rgba(148, 163, 184, 0.1);
+    color: var(--screen-text-muted);
+    background: var(--screen-tag-bg);
     padding: 2px 8px;
     border-radius: 999px;
 
     &--warn {
-        color: #fbbf24;
-        background: rgba(251, 191, 36, 0.14);
-        border: 1px solid rgba(251, 191, 36, 0.28);
+        color: var(--screen-warn);
+        background: var(--screen-warn-bg);
+        border: 1px solid var(--screen-warn-border);
     }
 }
 
 .panel-pills {
     display: flex;
     gap: 4px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: var(--screen-pills-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 8px;
     padding: 2px;
 }
@@ -682,7 +694,7 @@ const policyChartOptions = computed(() => {
 .pill-btn {
     border: none;
     background: transparent;
-    color: rgba(203, 213, 225, 0.75);
+    color: var(--screen-text-secondary);
     font-size: clamp(11px, 0.68vw, 13px);
     padding: 3px 9px;
     border-radius: 6px;
@@ -690,8 +702,8 @@ const policyChartOptions = computed(() => {
     transition: all 0.2s ease;
 
     &.is-active {
-        background: rgba(56, 189, 248, 0.22);
-        color: #7dd3fc;
+        background: var(--screen-accent-blue-bg-active);
+        color: var(--screen-accent-blue-text);
         font-weight: 600;
     }
 }
@@ -710,7 +722,7 @@ const policyChartOptions = computed(() => {
     display: flex;
     align-items: center;
     justify-content: center;
-    color: rgba(148, 163, 184, 0.72);
+    color: var(--screen-text-subtle);
     font-size: clamp(12px, 0.8vw, 16px);
 }
 
@@ -720,8 +732,8 @@ const policyChartOptions = computed(() => {
     gap: 10px;
     padding: clamp(8px, 0.6vw, 12px) clamp(10px, 0.8vw, 16px);
     border-radius: 10px;
-    background: rgba(30, 41, 59, 0.52);
-    border: 1px solid rgba(148, 163, 184, 0.12);
+    background: var(--screen-surface);
+    border: 1px solid var(--screen-border-soft);
     flex-shrink: 0;
     margin-bottom: 10px;
 }
@@ -734,12 +746,12 @@ const policyChartOptions = computed(() => {
     small {
         display: block;
         font-size: clamp(10px, 0.65vw, 12px);
-        color: rgba(148, 163, 184, 0.8);
+        color: var(--screen-text-muted);
     }
 
     strong {
         font-size: clamp(16px, 1.05vw, 24px);
-        color: #f8fafc;
+        color: var(--screen-text-strong);
         font-weight: 700;
     }
 }
@@ -763,7 +775,7 @@ const policyChartOptions = computed(() => {
     gap: 12px;
     margin-top: 8px;
     font-size: clamp(10px, 0.65vw, 12px);
-    color: rgba(148, 163, 184, 0.75);
+    color: var(--screen-text-subtle);
     flex-shrink: 0;
 }
 
@@ -788,9 +800,9 @@ const policyChartOptions = computed(() => {
     gap: 8px;
     padding: clamp(5px, 0.4vw, 7px) 10px;
     border-radius: 8px;
-    background: rgba(30, 41, 59, 0.42);
+    background: var(--screen-surface-row);
     font-size: clamp(11px, 0.7vw, 14px);
-    color: #e2e8f0;
+    color: var(--screen-text-base);
     flex-shrink: 0;
 
     &--provider {
@@ -798,8 +810,8 @@ const policyChartOptions = computed(() => {
     }
 
     &--head {
-        background: rgba(30, 41, 59, 0.75);
-        color: rgba(148, 163, 184, 0.85);
+        background: var(--screen-surface-head);
+        color: var(--screen-text-muted);
         font-size: clamp(10px, 0.64vw, 12px);
         font-weight: 600;
         flex-shrink: 0;
@@ -807,7 +819,7 @@ const policyChartOptions = computed(() => {
 }
 
 .rank-index {
-    color: rgba(148, 163, 184, 0.85);
+    color: var(--screen-text-muted);
     font-weight: 700;
 }
 
@@ -820,7 +832,7 @@ const policyChartOptions = computed(() => {
 
 .main-name {
     font-weight: 600;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -829,7 +841,7 @@ const policyChartOptions = computed(() => {
 .sub-code,
 .sub-owner {
     font-size: clamp(10px, 0.6vw, 12px);
-    color: rgba(148, 163, 184, 0.75);
+    color: var(--screen-text-subtle);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -851,7 +863,7 @@ const policyChartOptions = computed(() => {
     width: 100%;
     height: 3px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.16);
+    background: var(--screen-track-bg);
     overflow: hidden;
 }
 
@@ -859,7 +871,7 @@ const policyChartOptions = computed(() => {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #22d3ee, #38bdf8);
+    background: var(--screen-share-gradient);
 }
 
 .assets-grid {
@@ -870,8 +882,8 @@ const policyChartOptions = computed(() => {
 }
 
 .asset-card {
-    background: rgba(30, 41, 59, 0.5);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-surface-card);
+    border: 1px solid var(--screen-border);
     border-radius: 10px;
     padding: clamp(8px, 0.7vw, 14px);
     display: flex;
@@ -881,20 +893,20 @@ const policyChartOptions = computed(() => {
     min-height: 0;
 
     &--blue .asset-icon {
-        color: #38bdf8;
-        background: rgba(56, 189, 248, 0.14);
+        color: var(--screen-accent-blue);
+        background: var(--screen-accent-blue-bg);
     }
     &--emerald .asset-icon {
-        color: #34d399;
-        background: rgba(52, 211, 153, 0.14);
+        color: var(--screen-accent-emerald);
+        background: var(--screen-accent-emerald-bg);
     }
     &--purple .asset-icon {
-        color: #a78bfa;
-        background: rgba(167, 139, 250, 0.14);
+        color: var(--screen-accent-purple);
+        background: var(--screen-accent-purple-bg);
     }
     &--amber .asset-icon {
-        color: #fbbf24;
-        background: rgba(251, 191, 36, 0.14);
+        color: var(--screen-accent-amber);
+        background: var(--screen-accent-amber-bg);
     }
 }
 
@@ -907,13 +919,13 @@ const policyChartOptions = computed(() => {
 
 .asset-label {
     font-size: clamp(11px, 0.7vw, 14px);
-    color: rgba(148, 163, 184, 0.85);
+    color: var(--screen-text-muted);
 }
 
 .asset-value {
     font-size: clamp(20px, 1.45vw, 34px);
     font-weight: 700;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     line-height: 1.15;
 }
 

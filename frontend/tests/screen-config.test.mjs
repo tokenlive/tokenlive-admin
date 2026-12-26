@@ -57,12 +57,21 @@ test('parseScreenOptions clamps interval, parses booleans, slide names/indices, 
             alertPreempt: false,
             slide: 1,
             dailyReload: '04:30',
+            theme: 'dark',
         }
     )
 
     assert.equal(parseScreenOptions({ interval: '999', slide: '2' }).interval, 300)
     assert.equal(parseScreenOptions({ interval: '999', slide: '2' }).slide, 2)
     assert.equal(parseScreenOptions({ slide: '9' }).slide, 0)
+})
+
+test('parseScreenOptions and buildScreenQuery handle theme option', () => {
+    assert.equal(parseScreenOptions({ theme: 'light' }).theme, 'light')
+    assert.equal(parseScreenOptions({ theme: ' LIGHT ' }).theme, 'light')
+    assert.equal(parseScreenOptions({ theme: 'invalid' }).theme, 'dark')
+    assert.deepEqual(buildScreenQuery({ theme: 'dark' }), {})
+    assert.deepEqual(buildScreenQuery({ theme: 'light' }), { theme: 'light' })
 })
 
 test('buildScreenQuery emits only non-default values', () => {

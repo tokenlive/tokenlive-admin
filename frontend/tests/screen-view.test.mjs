@@ -58,6 +58,9 @@ function mountWall(t, { viewOps = true, query = {} } = {}) {
         },
         '@/composables/useScreenTelemetry': {
             useScreenTelemetry: () => ({
+                firstLoading: ref(false),
+                modelRanking: ref([]),
+                providerRanking: ref([]),
                 circuitBreakers: ref([]),
                 breakerStatus: ref('unknown'),
                 stop: stop('telemetry'),
@@ -66,7 +69,15 @@ function mountWall(t, { viewOps = true, query = {} } = {}) {
         '@/composables/useScreenOps': {
             useScreenOps: (options) => {
                 enabled = options.enabled
-                return { latestLiveEvent, latestEventSeq, stop: stop('ops') }
+                return {
+                    stats: ref({}),
+                    events: ref([]),
+                    feedState: ref('loading'),
+                    freshEventIds: ref(new Set()),
+                    latestLiveEvent,
+                    latestEventSeq,
+                    stop: stop('ops'),
+                }
             },
         },
     }
@@ -203,4 +214,118 @@ test('overview slide surfaces retention-limited provider calls only when partial
     await Vue.nextTick()
     assert.equal(child.providerCallsRetentionLimited, false)
     assert.equal(child.providerCards[0].callsDisplay, '446')
+})
+
+test('wall defaults to dark theme, honors ?theme=light, and toggles via button handler or T shortcut', (t) => {
+    const defaultWall = mountWall(t)
+    assert.equal(defaultWall.state.screenTheme, 'dark')
+    assert.equal(defaultWall.state.activeSlideProps.theme, 'dark')
+
+    defaultWall.state.handleToggleTheme()
+    assert.equal(defaultWall.state.screenTheme, 'light')
+    assert.equal(defaultWall.state.activeSlideProps.theme, 'light')
+    assert.deepEqual(defaultWall.navigations, [{ query: { theme: 'light' } }])
+
+    defaultWall.state.handleToggleTheme()
+    assert.equal(defaultWall.state.screenTheme, 'dark')
+    assert.deepEqual(defaultWall.navigations, [{ query: { theme: 'light' } }, { query: {} }])
+
+    const keyEvent = new Event('keydown')
+    keyEvent.key = 't'
+    let prevented = false
+    keyEvent.preventDefault = () => {
+        prevented = true
+    }
+    globalThis.window.dispatchEvent(keyEvent)
+    assert.equal(prevented, true)
+    assert.equal(defaultWall.state.screenTheme, 'light')
+    assert.deepEqual(defaultWall.navigations.at(-1), { query: { theme: 'light' } })
+})
+
+test('wall honors ?theme=light on initial load', (t) => {
+    const lightWall = mountWall(t, { query: { theme: 'light' } })
+    assert.equal(lightWall.state.screenTheme, 'light')
+    assert.equal(lightWall.state.activeSlideProps.theme, 'light')
+})
+
+test('overview slide adapts traffic and token chart colors to light and dark themes', async (t) => {
+    const metricObsSource = await readFile(new URL('../src/utils/metric-observation.js', import.meta.url), 'utf8')
+    const metricObs = await import(`data:text/javascript;base64,${Buffer.from(metricObsSource).toString('base64')}`)
+    const slideSource = await readFile(
+        new URL('../src/views/screen/components/ScreenOverviewSlide.vue', import.meta.url),
+        'utf8'
+    )
+    const { descriptor: slideDesc } = parse(slideSource)
+    const { content: slideContent } = compileScript(slideDesc, {
+        id: 'screen-overview-theme-test',
+        genDefaultAs: 'OverviewSlide',
+    })
+    const slideImports = babelParse(slideContent, { sourceType: 'module' }).program.body.filter(
+        ({ type }) => type === 'ImportDeclaration'
+    )
+    let slideScript = slideContent
+    for (const statement of [...slideImports].reverse()) {
+        slideScript = slideScript.slice(0, statement.start) + slideScript.slice(statement.end)
+    }
+    const slideBindings = slideImports.flatMap((statement) =>
+        statement.specifiers.map((specifier) => ({
+            module: statement.source.value,
+            local: specifier.local.name,
+            exported: specifier.imported?.name || 'default',
+        }))
+    )
+    const loadSlide = new Function(...slideBindings.map(({ local }) => local), `${slideScript}\nreturn OverviewSlide`)
+    const chartCalls = []
+    const deps = {
+        vue: Vue,
+        'vue-i18n': { useI18n: () => ({ locale: Vue.ref('zh-cn'), t: (key) => key }) },
+        '@ant-design/icons-vue': {},
+        '@/composables/useChartAutoTooltip': { useChartAutoTooltip: () => ({ bindChart: () => {} }) },
+        '@/utils/monitoring-chart': {
+            monitoringChart: (params) => {
+                chartCalls.push(params)
+                return { mode: 'empty' }
+            },
+        },
+        '@/utils/monitoring-snapshot': { monitoringSuccessRates: () => [] },
+        '@/utils/metric-observation': metricObs,
+    }
+    const OverviewSlide = loadSlide(...slideBindings.map(({ module, exported }) => deps[module]?.[exported]))
+    OverviewSlide.render = () => null
+
+    const themeRef = Vue.ref('light')
+    const app = renderer.createApp({
+        setup() {
+            return () =>
+                Vue.h(OverviewSlide, {
+                    theme: themeRef.value,
+                    trends: { times: [], series: [] },
+                    monitoring: { traffic: { state: 'ok' }, providers: { state: 'ok' } },
+                    metrics: {
+                        dailyPromptTokens: 1000,
+                        dailyCompletionTokens: 500,
+                        dailyCachedTokens: 200,
+                        dailyCacheCreationTokens: 100,
+                    },
+                    providerRanking: [],
+                })
+        },
+    })
+    app.mount({})
+    t.after(() => app.unmount())
+    const child = app._instance.subTree.component.setupState
+
+    assert.equal(child.trafficChart.mode, 'empty')
+    assert.equal(chartCalls.at(-1).dark, false)
+    assert.equal(child.tokenChartOptions.title.textStyle.color, '#0f172a')
+    assert.equal(child.tokenChartOptions.series[0].itemStyle.borderColor, '#ffffff')
+    assert.equal(child.tokenChartOptions.series[1].itemStyle.borderColor, '#ffffff')
+
+    themeRef.value = 'dark'
+    await Vue.nextTick()
+    assert.equal(child.trafficChart.mode, 'empty')
+    assert.equal(chartCalls.at(-1).dark, true)
+    assert.equal(child.tokenChartOptions.title.textStyle.color, '#f8fafc')
+    assert.equal(child.tokenChartOptions.series[0].itemStyle.borderColor, '#0b1120')
+    assert.equal(child.tokenChartOptions.series[1].itemStyle.borderColor, '#0b1120')
 })

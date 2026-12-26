@@ -34,7 +34,7 @@
                     </div>
                     <x-chart
                         v-else
-                        theme="dark"
+                        :theme="props.theme"
                         :options="trafficChartOptions"
                         @init="bindTrafficChart" />
                 </div>
@@ -59,7 +59,7 @@
                         </div>
                         <x-chart
                             v-else
-                            theme="dark"
+                            :theme="props.theme"
                             :options="tokenChartOptions" />
                     </div>
                 </section>
@@ -281,6 +281,7 @@ defineOptions({
 
 const props = defineProps({
     active: { type: Boolean, default: true },
+    theme: { type: String, default: 'dark' },
     firstLoading: { type: Boolean, default: false },
     trends: { type: Object, required: true },
     trendsGroupBy: { type: String, default: '' },
@@ -296,6 +297,7 @@ const props = defineProps({
 
 const emit = defineEmits(['update:trendsGroupBy'])
 const { locale, t } = useI18n()
+const isDark = computed(() => props.theme !== 'light')
 
 const intFormatter = computed(
     () =>
@@ -332,7 +334,7 @@ const trafficChart = computed(() => {
         series: grouped
             ? seriesList.map((s) => ({ name: s.label, values: s.total || [] }))
             : [{ success: seriesList[0]?.success || [], failure: seriesList[0]?.failure || [] }],
-        dark: true,
+        dark: isDark.value,
         labels: {
             requests: t('pages.dashboard.trends.requests'),
             success: t('pages.dashboard.trends.success_requests'),
@@ -369,7 +371,10 @@ const tokenChartOptions = computed(() => {
     const cacheCreation = Number(props.metrics.dailyCacheCreationTokens) || 0
     const inputNonCache = Math.max(0, input - cached - cacheCreation)
     const total = inputNonCache + output + cached + cacheCreation
-    const textColor = 'rgba(226, 232, 240, 0.78)'
+    const dark = isDark.value
+    const textColor = dark ? 'rgba(226, 232, 240, 0.78)' : '#475569'
+    const strongColor = dark ? '#f8fafc' : '#0f172a'
+    const borderColor = dark ? '#0b1120' : '#ffffff'
 
     return {
         backgroundColor: 'transparent',
@@ -381,15 +386,16 @@ const tokenChartOptions = computed(() => {
             textStyle: {
                 fontSize: total >= 1e8 ? 13 : total >= 1e6 ? 15 : 18,
                 fontWeight: 700,
-                color: '#f8fafc',
+                color: strongColor,
             },
             subtextStyle: { fontSize: 11, color: textColor },
         },
         tooltip: {
             trigger: 'item',
-            backgroundColor: 'rgba(10, 15, 28, 0.96)',
-            borderColor: 'rgba(148, 163, 184, 0.2)',
-            textStyle: { color: '#f1f5f9' },
+            backgroundColor: dark ? 'rgba(10, 15, 28, 0.96)' : 'rgba(255, 255, 255, 0.98)',
+            borderColor: dark ? 'rgba(148, 163, 184, 0.2)' : 'rgba(15, 23, 42, 0.12)',
+            textStyle: { color: dark ? '#f1f5f9' : '#0f172a' },
+            extraCssText: dark ? undefined : 'box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);',
             formatter: (params) =>
                 `${params.marker || ''} ${params.name}: <b>${formatExactTokens(params.value)}</b> (${params.percent ?? 0}%)`,
         },
@@ -412,7 +418,7 @@ const tokenChartOptions = computed(() => {
                 type: 'pie',
                 radius: ['36%', '50%'],
                 center: ['50%', '43%'],
-                itemStyle: { borderRadius: 4, borderColor: '#0b1120', borderWidth: 2 },
+                itemStyle: { borderRadius: 4, borderColor, borderWidth: 2 },
                 label: { show: false },
                 labelLine: { show: false },
                 data: [
@@ -429,13 +435,13 @@ const tokenChartOptions = computed(() => {
                 type: 'pie',
                 radius: ['56%', '72%'],
                 center: ['50%', '43%'],
-                itemStyle: { borderRadius: 5, borderColor: '#0b1120', borderWidth: 2 },
+                itemStyle: { borderRadius: 5, borderColor, borderWidth: 2 },
                 label: { show: false },
                 emphasis: {
                     label: {
                         show: true,
                         fontSize: 11,
-                        color: '#f8fafc',
+                        color: strongColor,
                         formatter: '{b}\n{d}%',
                     },
                 },
@@ -611,8 +617,8 @@ const providerCards = computed(() => {
 }
 
 .screen-panel {
-    background: rgba(15, 23, 42, 0.78);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-panel-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 12px;
     padding: clamp(10px, 0.85vw, 16px);
     display: flex;
@@ -620,7 +626,7 @@ const providerCards = computed(() => {
     min-height: 0;
     min-width: 0;
     overflow: hidden;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+    box-shadow: var(--screen-panel-shadow);
 }
 
 .panel-header {
@@ -638,7 +644,7 @@ const providerCards = computed(() => {
     gap: 8px;
     font-size: clamp(13px, 0.85vw, 18px);
     font-weight: 650;
-    color: #f1f5f9;
+    color: var(--screen-text-title);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -651,19 +657,19 @@ const providerCards = computed(() => {
     flex-shrink: 0;
 
     &--blue {
-        background: #38bdf8;
+        background: var(--screen-accent-blue);
     }
     &--purple {
-        background: #a78bfa;
+        background: var(--screen-accent-purple);
     }
     &--amber {
-        background: #fbbf24;
+        background: var(--screen-accent-amber);
     }
     &--cyan {
-        background: #22d3ee;
+        background: var(--screen-accent-cyan);
     }
     &--emerald {
-        background: #34d399;
+        background: var(--screen-accent-emerald);
     }
 }
 
@@ -675,23 +681,23 @@ const providerCards = computed(() => {
 
 .panel-tag {
     font-size: clamp(11px, 0.7vw, 13px);
-    color: rgba(148, 163, 184, 0.85);
-    background: rgba(148, 163, 184, 0.1);
+    color: var(--screen-text-muted);
+    background: var(--screen-tag-bg);
     padding: 2px 8px;
     border-radius: 999px;
 
     &--warn {
-        color: #fbbf24;
-        background: rgba(251, 191, 36, 0.14);
-        border: 1px solid rgba(251, 191, 36, 0.28);
+        color: var(--screen-warn);
+        background: var(--screen-warn-bg);
+        border: 1px solid var(--screen-warn-border);
     }
 }
 
 .panel-pills {
     display: flex;
     gap: 4px;
-    background: rgba(15, 23, 42, 0.9);
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: var(--screen-pills-bg);
+    border: 1px solid var(--screen-border);
     border-radius: 8px;
     padding: 2px;
 }
@@ -699,7 +705,7 @@ const providerCards = computed(() => {
 .pill-btn {
     border: none;
     background: transparent;
-    color: rgba(203, 213, 225, 0.75);
+    color: var(--screen-text-secondary);
     font-size: clamp(11px, 0.68vw, 13px);
     padding: 3px 9px;
     border-radius: 6px;
@@ -707,8 +713,8 @@ const providerCards = computed(() => {
     transition: all 0.2s ease;
 
     &.is-active {
-        background: rgba(56, 189, 248, 0.22);
-        color: #7dd3fc;
+        background: var(--screen-accent-blue-bg-active);
+        color: var(--screen-accent-blue-text);
         font-weight: 600;
     }
 }
@@ -728,11 +734,11 @@ const providerCards = computed(() => {
     align-items: center;
     justify-content: center;
     gap: 8px;
-    color: rgba(148, 163, 184, 0.72);
+    color: var(--screen-text-subtle);
     font-size: clamp(12px, 0.8vw, 16px);
 
     &--healthy {
-        color: #34d399;
+        color: var(--screen-ok);
     }
 }
 
@@ -752,15 +758,15 @@ const providerCards = computed(() => {
     gap: 8px;
     padding: clamp(5px, 0.45vw, 8px) 10px;
     border-radius: 8px;
-    background: rgba(30, 41, 59, 0.55);
-    border: 1px solid rgba(148, 163, 184, 0.1);
+    background: var(--screen-surface);
+    border: 1px solid var(--screen-border-soft);
     font-size: clamp(11px, 0.72vw, 14px);
     transition: all 0.3s ease;
 
     &.is-fresh {
-        border-color: rgba(251, 191, 36, 0.7);
-        background: rgba(251, 191, 36, 0.14);
-        box-shadow: 0 0 14px rgba(251, 191, 36, 0.22);
+        border-color: var(--screen-fresh-border);
+        background: var(--screen-fresh-bg);
+        box-shadow: var(--screen-fresh-shadow);
     }
 }
 
@@ -769,21 +775,21 @@ const providerCards = computed(() => {
     font-weight: 600;
     padding: 2px 7px;
     border-radius: 5px;
-    color: var(--badge-color);
-    background: color-mix(in srgb, var(--badge-color) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--badge-color) 40%, transparent);
+    color: color-mix(in srgb, var(--badge-color) var(--screen-badge-text-ratio), var(--screen-badge-text-mix));
+    background: color-mix(in srgb, var(--badge-color) var(--screen-badge-bg-ratio), var(--screen-badge-bg-mix));
+    border: 1px solid color-mix(in srgb, var(--badge-color) var(--screen-badge-border-ratio), transparent);
     white-space: nowrap;
 }
 
 .mini-ops-target {
-    color: #e2e8f0;
+    color: var(--screen-text-base);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .mini-ops-time {
-    color: rgba(148, 163, 184, 0.8);
+    color: var(--screen-text-muted);
     font-size: clamp(11px, 0.68vw, 13px);
 }
 
@@ -808,15 +814,15 @@ const providerCards = computed(() => {
     gap: 8px;
     padding: clamp(5px, 0.42vw, 8px) 10px;
     border-radius: 8px;
-    background: rgba(30, 41, 59, 0.42);
+    background: var(--screen-surface-row);
     font-size: clamp(11px, 0.72vw, 15px);
-    color: #e2e8f0;
+    color: var(--screen-text-base);
     min-width: 0;
     flex-shrink: 0;
 
     &--head {
-        background: rgba(30, 41, 59, 0.75);
-        color: rgba(148, 163, 184, 0.85);
+        background: var(--screen-surface-head);
+        color: var(--screen-text-muted);
         font-size: clamp(10px, 0.66vw, 13px);
         font-weight: 600;
         flex-shrink: 0;
@@ -837,20 +843,20 @@ const providerCards = computed(() => {
     justify-content: center;
     font-size: clamp(11px, 0.68vw, 13px);
     font-weight: 700;
-    background: rgba(148, 163, 184, 0.14);
-    color: #cbd5e1;
+    background: var(--screen-rank-bg);
+    color: var(--screen-rank-text);
 
     &--1 {
-        background: rgba(251, 191, 36, 0.24);
-        color: #fbbf24;
+        background: var(--screen-rank-1-bg);
+        color: var(--screen-rank-1-text);
     }
     &--2 {
-        background: rgba(148, 163, 184, 0.28);
-        color: #f8fafc;
+        background: var(--screen-rank-2-bg);
+        color: var(--screen-rank-2-text);
     }
     &--3 {
-        background: rgba(249, 115, 22, 0.24);
-        color: #fb923c;
+        background: var(--screen-rank-3-bg);
+        color: var(--screen-rank-3-text);
     }
 }
 
@@ -863,7 +869,7 @@ const providerCards = computed(() => {
 
 .model-name {
     font-weight: 600;
-    color: #f8fafc;
+    color: var(--screen-text-strong);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -871,7 +877,7 @@ const providerCards = computed(() => {
 
 .model-code {
     font-size: clamp(10px, 0.6vw, 12px);
-    color: rgba(148, 163, 184, 0.72);
+    color: var(--screen-text-subtle);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -888,7 +894,7 @@ const providerCards = computed(() => {
     width: 100%;
     height: 3px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.16);
+    background: var(--screen-track-bg);
     overflow: hidden;
 }
 
@@ -896,7 +902,7 @@ const providerCards = computed(() => {
     display: block;
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    background: var(--screen-bar-gradient);
 }
 
 .dual-metric {
@@ -907,7 +913,7 @@ const providerCards = computed(() => {
 
     small {
         font-size: clamp(9px, 0.58vw, 11px);
-        color: rgba(148, 163, 184, 0.72);
+        color: var(--screen-text-subtle);
     }
 }
 
@@ -919,20 +925,20 @@ const providerCards = computed(() => {
     font-weight: 600;
 
     &--ok {
-        background: rgba(52, 211, 153, 0.15);
-        color: #34d399;
+        background: var(--screen-ok-bg);
+        color: var(--screen-ok);
     }
     &--warn {
-        background: rgba(251, 191, 36, 0.16);
-        color: #fbbf24;
+        background: var(--screen-warn-bg);
+        color: var(--screen-warn);
     }
     &--err {
-        background: rgba(248, 113, 113, 0.2);
-        color: #f87171;
+        background: var(--screen-err-bg);
+        color: var(--screen-err);
     }
     &--muted {
-        background: rgba(148, 163, 184, 0.14);
-        color: #94a3b8;
+        background: var(--screen-muted-bg);
+        color: var(--screen-muted-text);
     }
 }
 
@@ -947,8 +953,8 @@ const providerCards = computed(() => {
 }
 
 .provider-card {
-    background: rgba(30, 41, 59, 0.48);
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    background: var(--screen-surface-card);
+    border: 1px solid var(--screen-border);
     border-radius: 9px;
     padding: clamp(7px, 0.55vw, 11px);
     display: flex;
@@ -958,11 +964,11 @@ const providerCards = computed(() => {
     min-height: 0;
 
     &--err {
-        border-color: rgba(248, 113, 113, 0.45);
-        background: rgba(127, 29, 29, 0.18);
+        border-color: var(--screen-err-border);
+        background: var(--screen-err-card-bg);
     }
     &--warn {
-        border-color: rgba(251, 191, 36, 0.4);
+        border-color: var(--screen-warn-border);
     }
 }
 
@@ -983,7 +989,7 @@ const providerCards = computed(() => {
 .provider-title {
     font-size: clamp(11px, 0.72vw, 14px);
     font-weight: 600;
-    color: #f1f5f9;
+    color: var(--screen-text-title);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -996,26 +1002,26 @@ const providerCards = computed(() => {
     flex-shrink: 0;
 
     &--unknown {
-        background: #64748b;
+        background: var(--screen-unknown-dot);
     }
     &--ok {
-        background: #34d399;
-        box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+        background: var(--screen-ok);
+        box-shadow: 0 0 8px var(--screen-ok-glow);
     }
     &--warn {
-        background: #fbbf24;
-        box-shadow: 0 0 8px rgba(251, 191, 36, 0.7);
+        background: var(--screen-warn-dot);
+        box-shadow: 0 0 8px var(--screen-warn-glow);
     }
     &--err {
-        background: #f87171;
-        box-shadow: 0 0 8px rgba(248, 113, 113, 0.8);
+        background: var(--screen-err);
+        box-shadow: 0 0 8px var(--screen-err-glow);
     }
 }
 
 .breaker-tag {
     font-size: clamp(10px, 0.58vw, 11px);
-    color: #fca5a5;
-    background: rgba(239, 68, 68, 0.22);
+    color: var(--screen-breaker-tag-text);
+    background: var(--screen-breaker-tag-bg);
     padding: 1px 6px;
     border-radius: 4px;
     white-space: nowrap;
@@ -1023,7 +1029,7 @@ const providerCards = computed(() => {
 
 .provider-endpoints {
     font-size: clamp(10px, 0.6vw, 12px);
-    color: rgba(148, 163, 184, 0.75);
+    color: var(--screen-text-muted);
     white-space: nowrap;
 }
 
@@ -1035,7 +1041,7 @@ const providerCards = computed(() => {
     small {
         display: block;
         font-size: clamp(9px, 0.55vw, 11px);
-        color: rgba(148, 163, 184, 0.7);
+        color: var(--screen-text-subtle);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1043,25 +1049,25 @@ const providerCards = computed(() => {
 
     strong {
         font-size: clamp(11px, 0.72vw, 14px);
-        color: #f8fafc;
+        color: var(--screen-text-strong);
         font-weight: 650;
     }
 }
 
 .text--ok {
-    color: #34d399 !important;
+    color: var(--screen-ok) !important;
 }
 .text--warn {
-    color: #fbbf24 !important;
+    color: var(--screen-warn) !important;
 }
 .text--err {
-    color: #f87171 !important;
+    color: var(--screen-err) !important;
 }
 
 .provider-progress {
     height: 3px;
     border-radius: 999px;
-    background: rgba(148, 163, 184, 0.16);
+    background: var(--screen-track-bg);
     overflow: hidden;
 }
 
@@ -1070,13 +1076,13 @@ const providerCards = computed(() => {
     border-radius: 999px;
 
     &.fill--ok {
-        background: #34d399;
+        background: var(--screen-ok);
     }
     &.fill--warn {
-        background: #fbbf24;
+        background: var(--screen-warn-dot);
     }
     &.fill--err {
-        background: #f87171;
+        background: var(--screen-err);
     }
 }
 
